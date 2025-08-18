@@ -19,7 +19,7 @@ Fast exact finite-sample back-testing for Value-at-Risk (VaR) models in R.
 
 <!-- badges: start --><!-- badges: end -->
 
-**ExactVaRTest** implements a forward dynamic programming algorithm that gives the exact finite-sample distributions and p-values of Christoffersen’s (1998) independence (IND) and conditional-coverage (CC) tests for Value-at-Risk (VaR) exception series. For completeness, it also provides the exact unconditional‑coverage (UC) test via a closed‑form binomial enumeration. 
+**ExactVaRTest** provides fast dynamic-programming algorithms in C++/Rcpp (with pure R fallbacks) for the exact finite-sample distributions and p-values of Christoffersen (1998) independence (IND) and conditional-coverage (CC) VaR backtests. For completeness, it also provides the exact unconditional-coverage (UC) test following Kupiec (1995) via a closed-form binomial enumeration.  
 
 In particular, it corrects the severe size distortions from which the usual asymptotic \(\chi^2\) approximation suffers in small samples and under extreme coverage rates.
 

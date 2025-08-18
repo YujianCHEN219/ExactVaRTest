@@ -4,9 +4,10 @@
 * rhub windows-oldrel-x86_64 (R 4.3.3)
 
 ## R CMD check results
-0 errors | 0 warnings | 0 notes 
+0 errors | 0 warnings | 0 notes
 
 ## Resubmission
-
-* Dropped “+ file LICENSE” and removed bundled GPL‑3 text; License is now GPL‑3.  
-* GitHub repo made public and Issues enabled, so all URLs resolve.
+* DESCRIPTION: added single quotes for software/package names; added auto-linking references:
+  Christoffersen (1998) <doi:10.2307/2527341>, Kupiec (1995) <doi:10.3905/jod.1995.407942>.
+* Documentation: added \value to exported functions/methods (incl. print.*); clarified @return structures/meanings.
+* Version bumped to 0.1.3; documentation-only changes.

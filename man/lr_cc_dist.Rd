@@ -15,8 +15,9 @@ lr_cc_dist(n, alpha = 0.05, prune_threshold = 1e-15)
 dynamic‑programming recursion.}
 }
 \value{
-A list with elements \code{LR_cc}, \code{prob_cc}, \code{LR_uc},
-\code{prob_uc}.
+A named list with elements \code{LR_cc}, \code{prob_cc}, \code{LR_uc},
+\code{prob_uc}. The pairs \code{(LR_cc, prob_cc)} and \code{(LR_uc, prob_uc)}
+have equal lengths; each probability vector is in \eqn{[0,1]} and sums to 1.
 }
 \description{
 Returns the finite‑sample distribution of Christoffersen’s conditional‑coverage

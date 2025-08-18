@@ -15,7 +15,9 @@ lr_ind_dist(n, alpha = 0.05, prune_threshold = 1e-15)
 dynamic‑programming recursion.}
 }
 \value{
-A list with elements \code{LR} and \code{prob}.
+A named list with elements \code{LR} and \code{prob} of equal length,
+where \code{LR} is the support of the LR statistic and \code{prob} are the
+corresponding probabilities in \eqn{[0,1]} that sum to 1.
 }
 \description{
 Returns the finite‑sample distribution of Christoffersen’s independence

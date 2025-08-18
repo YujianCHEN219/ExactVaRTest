@@ -16,7 +16,10 @@ backtest_all(x, alpha = 0.05, sig = 0.05, prune_threshold = 1e-15)
 \item{prune_threshold}{Passed to the dynamic programming engine.}
 }
 \value{
-An object of class \code{"ExactVaRBacktestAll"}.
+An object of class \code{"ExactVaRBacktestAll"} (a named list) with components:
+\code{uc}, \code{ind}, \code{cc} (each a list with \code{stat}, \code{pval}, \code{reject}),
+and scalars \code{sig} (significance level), \code{alpha} (model exception probability),
+\code{n} (sample size).
 }
 \description{
 Exact UC/IND/CC back‑tests in one call

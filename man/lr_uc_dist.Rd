@@ -12,7 +12,9 @@ lr_uc_dist(n, alpha = 0.05)
 \item{alpha}{Exception probability \eqn{\alpha \in (0,1)}.}
 }
 \value{
-A list with elements \code{LR} and \code{prob}.
+A named list with elements \code{LR} and \code{prob} of equal length,
+where \code{LR} is the support of the LR statistic and \code{prob} are the
+corresponding probabilities in \eqn{[0,1]} that sum to 1.
 }
 \description{
 Exact LR_uc distribution (closed‑form binomial)

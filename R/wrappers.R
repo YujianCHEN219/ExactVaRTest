@@ -15,7 +15,9 @@ EPS <- 1e-15
 #' @inheritParams lr_uc_dist
 #' @param prune_threshold Probability below which states are pruned by the
 #'   dynamic‑programming recursion.
-#' @return A list with elements \code{LR} and \code{prob}.
+#' @return A named list with elements \code{LR} and \code{prob} of equal length,
+#'   where \code{LR} is the support of the LR statistic and \code{prob} are the
+#'   corresponding probabilities in \eqn{[0,1]} that sum to 1.
 #'
 #' @examples
 #' lr_ind_dist(8, 0.05)
@@ -39,8 +41,9 @@ lr_ind_dist <- function(n, alpha = 0.05, prune_threshold = 1e-15) {
 #' dynamic‑programming run.
 #'
 #' @inheritParams lr_ind_dist
-#' @return A list with elements \code{LR_cc}, \code{prob_cc}, \code{LR_uc},
-#'   \code{prob_uc}.
+#' @return A named list with elements \code{LR_cc}, \code{prob_cc}, \code{LR_uc},
+#'   \code{prob_uc}. The pairs \code{(LR_cc, prob_cc)} and \code{(LR_uc, prob_uc)}
+#'   have equal lengths; each probability vector is in \eqn{[0,1]} and sums to 1.
 #'
 #' @examples
 #' lr_cc_dist(8, 0.05)
@@ -60,7 +63,9 @@ lr_cc_dist <- function(n, alpha = 0.05, prune_threshold = 1e-15) {
 #'
 #' @param n Integer sample size (\eqn{n \ge 1}).
 #' @param alpha Exception probability \eqn{\alpha \in (0,1)}.
-#' @return A list with elements \code{LR} and \code{prob}.
+#' @return A named list with elements \code{LR} and \code{prob} of equal length,
+#'   where \code{LR} is the support of the LR statistic and \code{prob} are the
+#'   corresponding probabilities in \eqn{[0,1]} that sum to 1.
 #'
 #' @examples
 #' lr_uc_dist(8, 0.01)
@@ -148,7 +153,8 @@ lr_uc_stat <- function(x, alpha = 0.05) {
 #' @param lr_obs Observed LR_uc statistic.
 #' @param n      Sample size.
 #' @param alpha  Exception probability.
-#' @return Numeric p-value.
+#' @return Numeric exact \eqn{p}-value in \eqn{[0,1]}; may be \code{NA_real_} if the
+#'   finite-sample distribution is unavailable.
 #' @export
 pval_lr_uc <- function(lr_obs, n, alpha = 0.05) {
   dist <- lr_uc_dist(n, alpha)
@@ -162,7 +168,8 @@ pval_lr_uc <- function(lr_obs, n, alpha = 0.05) {
 #' @param n                Sample size.
 #' @param alpha            Exception probability.
 #' @param prune_threshold  State-pruning threshold for DP engine.
-#' @return Numeric p-value.
+#' @return Numeric exact \eqn{p}-value in \eqn{[0,1]}; may be \code{NA_real_} if the
+#'   finite-sample distribution is unavailable.
 #' @export
 pval_lr_ind <- function(lr_obs, n, alpha = 0.05, prune_threshold = 1e-15) {
   dist <- lr_ind_dist(n, alpha, prune_threshold)
@@ -176,7 +183,8 @@ pval_lr_ind <- function(lr_obs, n, alpha = 0.05, prune_threshold = 1e-15) {
 #' @param n                Sample size.
 #' @param alpha            Exception probability.
 #' @param prune_threshold  State-pruning threshold for DP engine.
-#' @return Numeric p-value.
+#' @return Numeric exact \eqn{p}-value in \eqn{[0,1]}; may be \code{NA_real_} if the
+#'   finite-sample distribution is unavailable.
 #' @export
 pval_lr_cc <- function(lr_obs, n, alpha = 0.05, prune_threshold = 1e-15) {
   dist <- lr_cc_dist(n, alpha, prune_threshold)
@@ -191,9 +199,12 @@ pval_lr_cc <- function(lr_obs, n, alpha = 0.05, prune_threshold = 1e-15) {
 
 #' Print method for ExactVaRBacktest
 #'
-#' @param x      An \code{ExactVaRBacktest} object.
+#' @param x      An object of class 'ExactVaRBacktest'.
 #' @param digits Number of digits to print.
-#' @param ...    Unused.
+#' @param ...    Further arguments passed to or from other methods (ignored).
+#' @return The input object \code{x}, returned invisibly (class \code{ExactVaRBacktest}).
+#' @details Prints the test name, sample size \eqn{n}, model alpha, significance level,
+#'   LR statistic, exact p-value, and the decision at the specified level.
 #' @method print ExactVaRBacktest
 #' @export
 print.ExactVaRBacktest <- function(x,
@@ -202,9 +213,9 @@ print.ExactVaRBacktest <- function(x,
   digits <- max(1L, as.integer(digits))
   test_name <- switch(
     x$type,
-    uc  = "Unconditional coverage (LR_uc)",        
+    uc  = "Unconditional coverage (LR_uc)",
     ind = "Independence (LR_ind)",
-    cc  = "Conditional coverage (LR_cc)"        
+    cc  = "Conditional coverage (LR_cc)"
   )
   
   stat_fmt <- formatC(x$stat, format = "f", digits = digits)
@@ -237,7 +248,14 @@ print.ExactVaRBacktest <- function(x,
 #' @param type `"uc"`, `"ind"` or `"cc"`.
 #' @param sig  Significance level (default `0.05`).
 #' @param prune_threshold Passed to the dynamic‑programming engine.
-#' @return An object of class `"ExactVaRBacktest"`.
+#' @return An object of class \code{"ExactVaRBacktest"} (a named list) with components:
+#'   \code{stat} (numeric LR statistic),
+#'   \code{pval} (numeric exact \eqn{p}-value in \eqn{[0,1]}),
+#'   \code{reject} (logical; \code{TRUE} if p < sig),
+#'   \code{type} (character; one of \code{"uc"}, \code{"ind"}, \code{"cc"}),
+#'   \code{alpha} (numeric model exception probability),
+#'   \code{sig} (numeric significance level),
+#'   \code{n} (integer sample size).
 #'
 #' @examples
 #' set.seed(123)
@@ -287,7 +305,10 @@ backtest_lr <- function(x,
 #' @inheritParams lr_ind_stat
 #' @param sig  Significance level (default `0.05`).
 #' @param prune_threshold Passed to the dynamic programming engine.
-#' @return An object of class `"ExactVaRBacktestAll"`.
+#' @return An object of class \code{"ExactVaRBacktestAll"} (a named list) with components:
+#'   \code{uc}, \code{ind}, \code{cc} (each a list with \code{stat}, \code{pval}, \code{reject}),
+#'   and scalars \code{sig} (significance level), \code{alpha} (model exception probability),
+#'   \code{n} (sample size).
 #'
 #' @examples
 #' set.seed(1)
@@ -329,6 +350,16 @@ backtest_all <- function(x,
 #  Print method for ExactVaRBacktestAll
 # -----------------------------------------------------------------------
 
+#' Print method for ExactVaRBacktestAll
+#'
+#' @param x      An object of class 'ExactVaRBacktestAll'.
+#' @param digits Number of digits to print.
+#' @param ...    Further arguments passed to or from other methods (ignored).
+#' @return The input object \code{x}, returned invisibly (class \code{ExactVaRBacktestAll}).
+#' @details Prints a header with sample size \eqn{n}, model alpha and significance level,
+#'   followed by per-test blocks for UC, IND, and CC: LR statistic, exact p-value,
+#'   and the decision at the specified level.
+#' @method print ExactVaRBacktestAll
 #' @export
 print.ExactVaRBacktestAll <- function(x,
                                       digits = max(3L, getOption("digits") - 3L),
@@ -365,3 +396,4 @@ print.ExactVaRBacktestAll <- function(x,
   
   invisible(x)
 }
+

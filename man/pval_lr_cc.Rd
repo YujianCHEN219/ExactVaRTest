@@ -16,7 +16,8 @@ pval_lr_cc(lr_obs, n, alpha = 0.05, prune_threshold = 1e-15)
 \item{prune_threshold}{State-pruning threshold for DP engine.}
 }
 \value{
-Numeric p-value.
+Numeric exact \eqn{p}-value in \eqn{[0,1]}; may be \code{NA_real_} if the
+finite-sample distribution is unavailable.
 }
 \description{
 Exact p-value for LR_cc

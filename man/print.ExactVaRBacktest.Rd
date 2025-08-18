@@ -7,12 +7,19 @@
 \method{print}{ExactVaRBacktest}(x, digits = max(3L, getOption("digits") - 3L), ...)
 }
 \arguments{
-\item{x}{An \code{ExactVaRBacktest} object.}
+\item{x}{An object of class 'ExactVaRBacktest'.}
 
 \item{digits}{Number of digits to print.}
 
-\item{...}{Unused.}
+\item{...}{Further arguments passed to or from other methods (ignored).}
+}
+\value{
+The input object \code{x}, returned invisibly (class \code{ExactVaRBacktest}).
 }
 \description{
 Print method for ExactVaRBacktest
+}
+\details{
+Prints the test name, sample size \eqn{n}, model alpha, significance level,
+LR statistic, exact p-value, and the decision at the specified level.
 }

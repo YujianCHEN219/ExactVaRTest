@@ -24,7 +24,14 @@ backtest_lr(
 \item{prune_threshold}{Passed to the dynamic‑programming engine.}
 }
 \value{
-An object of class \code{"ExactVaRBacktest"}.
+An object of class \code{"ExactVaRBacktest"} (a named list) with components:
+\code{stat} (numeric LR statistic),
+\code{pval} (numeric exact \eqn{p}-value in \eqn{[0,1]}),
+\code{reject} (logical; \code{TRUE} if p < sig),
+\code{type} (character; one of \code{"uc"}, \code{"ind"}, \code{"cc"}),
+\code{alpha} (numeric model exception probability),
+\code{sig} (numeric significance level),
+\code{n} (integer sample size).
 }
 \description{
 Exact finite‑sample back‑test for a VaR exception series
