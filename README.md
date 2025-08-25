@@ -29,8 +29,16 @@ under extreme coverage rates.
 
 ## Installation
 
-You can install the development version of ExactVaRTest from
-[GitHub](https://github.com/) with:
+### CRAN
+
+``` r
+install.packages("ExactVaRTest")
+```
+
+CRAN page: (<https://CRAN.R-project.org/package=ExactVaRTest>) DOI:
+10.32614/CRAN.package.ExactVaRTest
+
+### GitHub (development)
 
 ``` r
 # install.packages("pak")

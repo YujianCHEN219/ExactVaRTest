@@ -29,9 +29,17 @@ In particular, it corrects the severe size distortions from which the usual asym
 
 ## Installation
 
-You can install the development version of ExactVaRTest from [GitHub](https://github.com/) with:
+### CRAN
 
-``` r
+```r
+install.packages("ExactVaRTest")
+```
+CRAN page: (https://CRAN.R-project.org/package=ExactVaRTest)
+DOI: 10.32614/CRAN.package.ExactVaRTest
+
+### GitHub (development)
+
+```r
 # install.packages("pak")
 pak::pak("YujianCHEN219/ExactVaRTest")
 ```
