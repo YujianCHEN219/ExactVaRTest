@@ -58,8 +58,8 @@ test_that("lr_ind_dist – C++ and R engines numerically identical", {
   n     <- 40
   alpha <- 0.05
   
-  res_cpp <- strip_tiny(collapse_close(lr_ind_dist(n, alpha)), PROB_TOL)
-  res_R   <- strip_tiny(collapse_close(fb_lrind_R (n, alpha)), PROB_TOL)
+  res_cpp <- strip_tiny(collapse_close(lr_ind_dist(n, alpha, k = 2L)), PROB_TOL)
+  res_R   <- strip_tiny(collapse_close(fb_lrind_R (n, alpha, k = 2L)), PROB_TOL)
   
   expect_equal(cumsum(res_cpp$prob), cumsum(res_R$prob), tolerance = TOL)
   expect_true(all(is.finite(res_cpp$prob)))
@@ -74,8 +74,8 @@ test_that("lr_cc_dist – C++ and R engines numerically identical", {
   n     <- 40
   alpha <- 0.05
   
-  res_cpp_raw <- lr_cc_dist(n, alpha)
-  res_R_raw   <- fb_lrcc_R (n, alpha)
+  res_cpp_raw <- lr_cc_dist(n, alpha, first = 0L)
+  res_R_raw   <- fb_lrcc_R (n, alpha, first = 0L)
   
   res_cpp <- strip_tiny(collapse_close(get_cc(res_cpp_raw)), PROB_TOL)
   res_R   <- strip_tiny(collapse_close(get_cc(res_R_raw)),   PROB_TOL)
@@ -93,10 +93,11 @@ test_that("lr_ind_dist / lr_cc_dist give valid finite‑sample distributions", {
   skip_on_cran()
   skip_if_not_installed("ExactVaRTest")
   
-  check_lr_dist(lr_ind_dist, fb_lrind_R, n_vec = c(5, 10),
+  check_lr_dist(function(n, a) lr_ind_dist(n, a, k = 2L),
+                function(n, a) fb_lrind_R(n, a, k = 2L), n_vec = c(5, 10),
                 alpha = 0.05, tol = TOL)
   
-  check_lr_dist(function(n, a) get_cc(lr_cc_dist(n, a)),
-                function(n, a) get_cc(fb_lrcc_R(n, a)),
+  check_lr_dist(function(n, a) get_cc(lr_cc_dist(n, a, first = 0L)),
+                function(n, a) get_cc(fb_lrcc_R(n, a, first = 0L)),
                 n_vec = c(5, 10), alpha = 0.05, tol = TOL)
 })

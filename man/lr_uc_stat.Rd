@@ -2,18 +2,26 @@
 % Please edit documentation in R/wrappers.R
 \name{lr_uc_stat}
 \alias{lr_uc_stat}
-\title{Christoffersen LR_uc statistic}
+\alias{lr_ind_stat}
+\alias{lr_cc_stat}
+\title{Kupiec and Christoffersen likelihood-ratio statistics}
 \usage{
 lr_uc_stat(x, alpha = 0.05)
+
+lr_ind_stat(x, alpha = 0.05)
+
+lr_cc_stat(x, alpha = 0.05)
 }
 \arguments{
-\item{x}{0/1 exception series.}
+\item{x}{Nonempty ordered vector of binary exception indicators.}
 
-\item{alpha}{Exception probability.}
+\item{alpha}{Model exception probability strictly between 0 and 1, interpreted
+as its supplied binary numeric value. IND accepts it for compatibility.}
 }
 \value{
-Numeric LR_uc statistic.
+Numeric LR statistic. UC uses the whole sample. IND and CC use
+all adjacent transitions, conditional on the initial observation.
 }
 \description{
-Christoffersen LR_uc statistic
+Kupiec and Christoffersen likelihood-ratio statistics
 }

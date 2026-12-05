@@ -4,13 +4,10 @@
 \name{ExactVaRTest-package}
 \alias{ExactVaRTest}
 \alias{ExactVaRTest-package}
-\title{ExactVaRTest – Exact Finite-Sample VaR Back-Testing}
+\title{Exact finite-sample VaR backtesting}
 \description{
-Provides fast dynamic‑programming algorithms (C++/Rcpp) – with pure‑R
-fall‑backs – for the exact finite‑sample distributions and p‑values of
-Christoffersen’s (1998) VaR back‑tests: Independence (IND) and Conditional
-Coverage (CC) tests, and the Unconditional Coverage (UC) test via closed‑form
-binomial enumeration.
+Run counts enumerate the ordered binary paths for the conditional IND and
+CC laws. Standalone UC uses the full-sample binomial law.
 }
 \seealso{
 Useful links:
@@ -22,5 +19,10 @@ Useful links:
 }
 \author{
 \strong{Maintainer}: Yujian Chen \email{yjc4996@gmail.com}
+
+Authors:
+\itemize{
+  \item Yujian Chen \email{yjc4996@gmail.com}
+}
 
 }

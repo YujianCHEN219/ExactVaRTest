@@ -2,23 +2,65 @@
 % Please edit documentation in R/wrappers.R
 \name{lr_uc_dist}
 \alias{lr_uc_dist}
-\title{Exact LR_uc distribution (closed‑form binomial)}
+\alias{lr_ind_dist}
+\alias{lr_cc_dist}
+\title{Exact finite-sample distributions of VaR likelihood-ratio statistics}
 \usage{
 lr_uc_dist(n, alpha = 0.05)
+
+lr_ind_dist(
+  n,
+  alpha = 0.05,
+  prune_threshold = 0,
+  ...,
+  k = NULL,
+  engine = c("auto", "cpp", "R")
+)
+
+lr_cc_dist(
+  n,
+  alpha = 0.05,
+  prune_threshold = 0,
+  ...,
+  first = NULL,
+  engine = c("auto", "cpp", "R")
+)
 }
 \arguments{
-\item{n}{Integer sample size (\eqn{n \ge 1}).}
+\item{n}{Positive integer sample size.}
 
-\item{alpha}{Exception probability \eqn{\alpha \in (0,1)}.}
+\item{alpha}{Model exception probability strictly between 0 and 1, interpreted
+as its supplied binary numeric value. IND accepts it for compatibility.}
+
+\item{prune_threshold}{Deprecated. Positive thresholds generate a warning.
+All exact computations retain the full probability mass.}
+
+\item{...}{Unused. Supply conditioning and engine arguments by name.}
+
+\item{k}{Observed total number of hits, required for IND.}
+
+\item{engine}{Transition-table enumerator: automatic selection, compiled
+C++, or R. Both enumerators share the same exact arithmetic.}
+
+\item{first}{Observed first hit, required for CC.}
 }
 \value{
-A named list with elements \code{LR} and \code{prob} of equal length,
-where \code{LR} is the support of the LR statistic and \code{prob} are the
-corresponding probabilities in \eqn{[0,1]} that sum to 1.
+UC and IND return LR, prob and log_prob. CC returns these fields
+suffixed with _cc and _uc. A positive mass below the double range can
+be recovered on the log scale. Distinct LR values can display identically
+after rounding. lr_uc_dist() preserves hit-count order. The conditional
+distribution functions return atoms aggregated and ordered by LR,
+including the standalone UC law returned in the CC result.
 }
 \description{
-Exact LR_uc distribution (closed‑form binomial)
+UC uses all n observations and returns one entry for each hit count from
+zero to n. IND conditions on the observed total number of hits under IID
+Bernoulli sampling with unknown common rate. CC uses the transition
+likelihood and conditions on the observed first hit under the model rate.
+Its UC fields always contain the separate, full-sample binomial distribution.
 }
 \examples{
-lr_uc_dist(8, 0.01)
+lr_uc_dist(8, 0.05)
+lr_ind_dist(8, k = 2)
+lr_cc_dist(8, 0.05, first = 0)
 }

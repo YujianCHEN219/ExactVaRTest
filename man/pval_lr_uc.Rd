@@ -2,21 +2,62 @@
 % Please edit documentation in R/wrappers.R
 \name{pval_lr_uc}
 \alias{pval_lr_uc}
-\title{Exact p-value for LR_uc}
+\alias{pval_lr_ind}
+\alias{pval_lr_cc}
+\title{Inclusive right-tail probability at a numerical LR cutoff}
 \usage{
-pval_lr_uc(lr_obs, n, alpha = 0.05)
+pval_lr_uc(lr_obs, n, alpha = 0.05, log.p = FALSE)
+
+pval_lr_ind(
+  lr_obs,
+  n,
+  alpha = 0.05,
+  prune_threshold = 0,
+  ...,
+  k = NULL,
+  log.p = FALSE,
+  engine = c("auto", "cpp", "R")
+)
+
+pval_lr_cc(
+  lr_obs,
+  n,
+  alpha = 0.05,
+  prune_threshold = 0,
+  ...,
+  first = NULL,
+  log.p = FALSE,
+  engine = c("auto", "cpp", "R")
+)
 }
 \arguments{
-\item{lr_obs}{Observed LR_uc statistic.}
+\item{lr_obs}{Literal numeric LR cutoff, possibly infinite. Rounding an
+observed statistic to a scalar can move it across a probability atom.
+Use backtest_lr() on the observations for an exact observation-based tail.}
 
-\item{n}{Sample size.}
+\item{n}{Positive integer sample size.}
 
-\item{alpha}{Exception probability.}
+\item{alpha}{Model exception probability strictly between 0 and 1, interpreted
+as its supplied binary numeric value. IND accepts it for compatibility.}
+
+\item{log.p}{Logical. Return the natural logarithm of the probability.}
+
+\item{prune_threshold}{Deprecated. Positive thresholds generate a warning.
+All exact computations retain the full probability mass.}
+
+\item{...}{Unused. Supply conditioning and engine arguments by name.}
+
+\item{k}{Observed total number of hits, required for IND.}
+
+\item{engine}{Transition-table enumerator: automatic selection, compiled
+C++, or R. Both enumerators share the same exact arithmetic.}
+
+\item{first}{Observed first hit, required for CC.}
 }
 \value{
-Numeric exact \eqn{p}-value in \eqn{[0,1]}; may be \code{NA_real_} if the
-finite-sample distribution is unavailable.
+Probability of an LR at least as large as the supplied cutoff, or
+its natural logarithm if requested.
 }
 \description{
-Exact p-value for LR_uc
+Inclusive right-tail probability at a numerical LR cutoff
 }

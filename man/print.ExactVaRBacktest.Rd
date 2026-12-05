@@ -2,24 +2,23 @@
 % Please edit documentation in R/wrappers.R
 \name{print.ExactVaRBacktest}
 \alias{print.ExactVaRBacktest}
-\title{Print method for ExactVaRBacktest}
+\alias{print.ExactVaRBacktestAll}
+\title{Print an exact finite-sample backtest}
 \usage{
 \method{print}{ExactVaRBacktest}(x, digits = max(3L, getOption("digits") - 3L), ...)
+
+\method{print}{ExactVaRBacktestAll}(x, digits = max(3L, getOption("digits") - 3L), ...)
 }
 \arguments{
-\item{x}{An object of class 'ExactVaRBacktest'.}
+\item{x}{A backtest result.}
 
-\item{digits}{Number of digits to print.}
+\item{digits}{Number of significant digits for display.}
 
-\item{...}{Further arguments passed to or from other methods (ignored).}
+\item{...}{Additional arguments, ignored.}
 }
 \value{
-The input object \code{x}, returned invisibly (class \code{ExactVaRBacktest}).
+x, invisibly.
 }
 \description{
-Print method for ExactVaRBacktest
-}
-\details{
-Prints the test name, sample size \eqn{n}, model alpha, significance level,
-LR statistic, exact p-value, and the decision at the specified level.
+Print an exact finite-sample backtest
 }

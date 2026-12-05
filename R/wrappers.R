@@ -1,399 +1,210 @@
-# -----------------------------------------------------------------------
-#  Wrappers that auto‑select the fastest available engine
-# -----------------------------------------------------------------------
-
-#' @importFrom stats dbinom
-
-#  Numeric constant used by lr_*_stat()
-EPS <- 1e-15
-
-#' Exact LR_ind distribution (auto‑select engine)
+#' Exact finite-sample distributions of VaR likelihood-ratio statistics
 #'
-#' Returns the finite‑sample distribution of Christoffersen’s independence
-#' statistic \eqn{LR_{\mathrm{ind}}}.
-#'
-#' @inheritParams lr_uc_dist
-#' @param prune_threshold Probability below which states are pruned by the
-#'   dynamic‑programming recursion.
-#' @return A named list with elements \code{LR} and \code{prob} of equal length,
-#'   where \code{LR} is the support of the LR statistic and \code{prob} are the
-#'   corresponding probabilities in \eqn{[0,1]} that sum to 1.
-#'
+#' UC uses all n observations and returns one entry for each hit count from
+#' zero to n. IND conditions on the observed total number of hits under IID
+#' Bernoulli sampling with unknown common rate. CC uses the transition
+#' likelihood and conditions on the observed first hit under the model rate.
+#' Its UC fields always contain the separate, full-sample binomial distribution.
+#' @param n Positive integer sample size.
+#' @param alpha Model exception probability strictly between 0 and 1, interpreted
+#'   as its supplied binary numeric value. IND accepts it for compatibility.
+#' @param prune_threshold Deprecated. Positive thresholds generate a warning.
+#'   All exact computations retain the full probability mass.
+#' @param ... Unused. Supply conditioning and engine arguments by name.
+#' @param k Observed total number of hits, required for IND.
+#' @param first Observed first hit, required for CC.
+#' @param engine Transition-table enumerator: automatic selection, compiled
+#'   C++, or R. Both enumerators share the same exact arithmetic.
+#' @return UC and IND return LR, prob and log_prob. CC returns these fields
+#'   suffixed with _cc and _uc. A positive mass below the double range can
+#'   be recovered on the log scale. Distinct LR values can display identically
+#'   after rounding. lr_uc_dist() preserves hit-count order. The conditional
+#' distribution functions return atoms aggregated and ordered by LR,
+#' including the standalone UC law returned in the CC result.
 #' @examples
-#' lr_ind_dist(8, 0.05)
-#' @export
-lr_ind_dist <- function(n, alpha = 0.05, prune_threshold = 1e-15) {
-  if (exists("fb_lrind_fastcpp", mode = "function")) {
-    tryCatch(
-      fb_lrind_fastcpp(n, alpha, prune_threshold),
-      error = function(e) fb_lrind_R(n, alpha, prune_threshold)
-    )
-  } else {
-    fb_lrind_R(n, alpha, prune_threshold)
-  }
-}
-
-#' Exact LR_cc (and LR_uc) distribution (auto‑select engine)
-#'
-#' Returns the finite‑sample distribution of Christoffersen’s conditional‑coverage
-#' statistic \eqn{LR_{\mathrm{cc}}}.  The returned list also includes the matching
-#' unconditional‑coverage distribution \eqn{LR_{\mathrm{uc}}}, produced by the same
-#' dynamic‑programming run.
-#'
-#' @inheritParams lr_ind_dist
-#' @return A named list with elements \code{LR_cc}, \code{prob_cc}, \code{LR_uc},
-#'   \code{prob_uc}. The pairs \code{(LR_cc, prob_cc)} and \code{(LR_uc, prob_uc)}
-#'   have equal lengths; each probability vector is in \eqn{[0,1]} and sums to 1.
-#'
-#' @examples
-#' lr_cc_dist(8, 0.05)
-#' @export
-lr_cc_dist <- function(n, alpha = 0.05, prune_threshold = 1e-15) {
-  if (exists("fb_lrcc_fastcpp", mode = "function")) {
-    tryCatch(
-      fb_lrcc_fastcpp(n, alpha, prune_threshold),
-      error = function(e) fb_lrcc_R(n, alpha, prune_threshold)
-    )
-  } else {
-    fb_lrcc_R(n, alpha, prune_threshold)
-  }
-}
-
-#' Exact LR_uc distribution (closed‑form binomial)
-#'
-#' @param n Integer sample size (\eqn{n \ge 1}).
-#' @param alpha Exception probability \eqn{\alpha \in (0,1)}.
-#' @return A named list with elements \code{LR} and \code{prob} of equal length,
-#'   where \code{LR} is the support of the LR statistic and \code{prob} are the
-#'   corresponding probabilities in \eqn{[0,1]} that sum to 1.
-#'
-#' @examples
-#' lr_uc_dist(8, 0.01)
+#' lr_uc_dist(8, 0.05)
+#' lr_ind_dist(8, k = 2)
+#' lr_cc_dist(8, 0.05, first = 0)
 #' @export
 lr_uc_dist <- function(n, alpha = 0.05) {
-  c1   <- 0:n
-  prob <- dbinom(c1, n, alpha)
-  p_   <- max(min(alpha, 1 - EPS), EPS)
-  phat <- pmax(pmin(c1 / n, 1 - EPS), EPS)
-  LR   <- -2 * ( c1 * log(p_) + (n - c1) * log(1 - p_) -
-                   c1 * log(phat) - (n - c1) * log(1 - phat) )
-  list(LR = LR, prob = prob)
+  n <- check_size(n)
+  check_alpha(alpha)
+  exact_distribution("uc", n, alpha)
 }
 
-# -----------------------------------------------------------------------
-#  Low‑level helpers: LR statistics (pure R)
-# -----------------------------------------------------------------------
-
-#' Christoffersen LR_ind statistic
-#'
-#' @param x     0/1 exception series.
-#' @param alpha Exception probability.
-#' @return Numeric LR_ind statistic.
+#' @rdname lr_uc_dist
 #' @export
-lr_ind_stat <- function(x, alpha = 0.05) {
-  n <- length(x)
-  if (n < 2) return(0)
-  T00 <- T01 <- T10 <- T11 <- 0L
-  for (t in 2:n) {
-    if (x[t-1L] == 0L && x[t] == 0L)      T00 <- T00 + 1L else
-      if (x[t-1L] == 0L && x[t] == 1L)      T01 <- T01 + 1L else
-        if (x[t-1L] == 1L && x[t] == 0L)      T10 <- T10 + 1L else
-          T11 <- T11 + 1L
-  }
-  T0   <- T00 + T10
-  T1   <- T01 + T11
-  pHat <- if (n > 1) T1 / (n - 1) else 0
-  num  <- T0 * log(pmax(1 - pHat, EPS)) + T1 * log(pmax(pHat, EPS))
-  pi01 <- if ((T00 + T01) > 0) T01 / (T00 + T01) else 1
-  pi11 <- if ((T10 + T11) > 0) T11 / (T10 + T11) else 1
-  den  <- T00 * log(pmax(1 - pi01, EPS)) + T01 * log(pmax(pi01, EPS)) +
-    T10 * log(pmax(1 - pi11, EPS)) + T11 * log(pmax(pi11, EPS))
-  -2 * (num - den)
+lr_ind_dist <- function(n, alpha = 0.05, prune_threshold = 0, ..., k = NULL,
+                        engine = c("auto", "cpp", "R")) {
+  if (...length()) stop("Supply k and engine by name.")
+  n <- check_size(n)
+  check_alpha(alpha)
+  check_prune(prune_threshold)
+  check_condition("ind", n, k, NULL)
+  exact_distribution("ind", n, alpha, k = k, engine = match.arg(engine))
 }
 
-#' Christoffersen LR_cc statistic
-#'
-#' @inheritParams lr_ind_stat
-#' @return Numeric LR_cc statistic.
+#' @rdname lr_uc_dist
 #' @export
-lr_cc_stat <- function(x, alpha = 0.05) {
-  n  <- length(x)
-  c1 <- sum(x)
-  p_   <- max(min(alpha, 1 - EPS), EPS)
-  phat <- if (c1 == 0) 0 else if (c1 == n) 1 else c1 / n
-  ph_  <- max(min(phat, 1 - EPS), EPS)
-  lr_uc <- -2 * ( c1 * log(p_) + (n - c1) * log(1 - p_) -
-                    c1 * log(ph_) - (n - c1) * log(1 - ph_) )
-  lr_uc + lr_ind_stat(x, alpha)
+lr_cc_dist <- function(n, alpha = 0.05, prune_threshold = 0, ..., first = NULL,
+                       engine = c("auto", "cpp", "R")) {
+  if (...length()) stop("Supply first and engine by name.")
+  n <- check_size(n)
+  check_alpha(alpha)
+  check_prune(prune_threshold)
+  check_condition("cc", n, NULL, first)
+  cc <- exact_distribution("cc", n, alpha, first = first, engine = match.arg(engine))
+  uc <- exact_distribution("uc", n, alpha, aggregate_uc = TRUE)
+  list(LR_cc = cc$LR, prob_cc = cc$prob, LR_uc = uc$LR, prob_uc = uc$prob,
+       log_prob_cc = cc$log_prob, log_prob_uc = uc$log_prob)
 }
 
-
-#' Christoffersen LR_uc statistic
-#' 
-#' @param x     0/1 exception series.
-#' @param alpha Exception probability.
-#' @return Numeric LR_uc statistic.
-#' @export              
-lr_uc_stat <- function(x, alpha = 0.05) {
-  n  <- length(x)
-  c1 <- sum(x)
-  p_   <- max(min(alpha, 1 - EPS), EPS)
-  phat <- if (c1 == 0) 0 else if (c1 == n) 1 else c1 / n
-  ph_  <- max(min(phat, 1 - EPS), EPS)
-  -2 * ( c1 * log(p_) + (n - c1) * log(1 - p_) -
-           c1 * log(ph_) - (n - c1) * log(1 - ph_) )
+observed_stat <- function(x, alpha, type) {
+  s <- sample_counts(x)
+  check_alpha(alpha)
+  as.numeric(wide_lr(observed_ratio(s, alpha, type)))
 }
 
-# -----------------------------------------------------------------------
-#  Convenience helpers: exact p-values
-# -----------------------------------------------------------------------
-
-#' Exact p-value for LR_uc
-#'
-#' @param lr_obs Observed LR_uc statistic.
-#' @param n      Sample size.
-#' @param alpha  Exception probability.
-#' @return Numeric exact \eqn{p}-value in \eqn{[0,1]}; may be \code{NA_real_} if the
-#'   finite-sample distribution is unavailable.
+#' Kupiec and Christoffersen likelihood-ratio statistics
+#' @param x Nonempty ordered vector of binary exception indicators.
+#' @inheritParams lr_uc_dist
+#' @return Numeric LR statistic. UC uses the whole sample. IND and CC use
+#'   all adjacent transitions, conditional on the initial observation.
 #' @export
-pval_lr_uc <- function(lr_obs, n, alpha = 0.05) {
-  dist <- lr_uc_dist(n, alpha)
-  if (!length(dist$LR)) return(NA_real_)
-  sum(dist$prob[dist$LR >= lr_obs])
-}
+lr_uc_stat <- function(x, alpha = 0.05) observed_stat(x, alpha, "uc")
 
-#' Exact p-value for LR_ind
-#'
-#' @param lr_obs           Observed LR_ind statistic.
-#' @param n                Sample size.
-#' @param alpha            Exception probability.
-#' @param prune_threshold  State-pruning threshold for DP engine.
-#' @return Numeric exact \eqn{p}-value in \eqn{[0,1]}; may be \code{NA_real_} if the
-#'   finite-sample distribution is unavailable.
+#' @rdname lr_uc_stat
 #' @export
-pval_lr_ind <- function(lr_obs, n, alpha = 0.05, prune_threshold = 1e-15) {
-  dist <- lr_ind_dist(n, alpha, prune_threshold)
-  if (!length(dist$LR)) return(NA_real_)
-  sum(dist$prob[dist$LR >= lr_obs])
-}
+lr_ind_stat <- function(x, alpha = 0.05) observed_stat(x, alpha, "ind")
 
-#' Exact p-value for LR_cc
-#'
-#' @param lr_obs           Observed LR_cc statistic.
-#' @param n                Sample size.
-#' @param alpha            Exception probability.
-#' @param prune_threshold  State-pruning threshold for DP engine.
-#' @return Numeric exact \eqn{p}-value in \eqn{[0,1]}; may be \code{NA_real_} if the
-#'   finite-sample distribution is unavailable.
+#' @rdname lr_uc_stat
 #' @export
-pval_lr_cc <- function(lr_obs, n, alpha = 0.05, prune_threshold = 1e-15) {
-  dist <- lr_cc_dist(n, alpha, prune_threshold)
-  if (!length(dist$LR_cc)) return(NA_real_)
-  sum(dist$prob_cc[dist$LR_cc >= lr_obs])
+lr_cc_stat <- function(x, alpha = 0.05) observed_stat(x, alpha, "cc")
+
+literal_tail <- function(type, lr_obs, n, alpha, k, first, log.p, engine) {
+  n <- check_size(n)
+  check_alpha(alpha)
+  check_condition(type, n, k, first)
+  if (!scalar_number(lr_obs)) stop("lr_obs must be one numeric cutoff.")
+  if (!is.logical(log.p) || length(log.p) != 1L || is.na(log.p))
+    stop("log.p must be TRUE or FALSE.")
+  if (lr_obs <= 0) return(if (log.p) 0 else 1)
+  if (lr_obs == Inf || (type != "uc" && n == 1L) ||
+      (type == "ind" && k %in% c(0L, n))) return(if (log.p) -Inf else 0)
+  ctx <- score_context(n, if (type == "ind") 0.5 else alpha)
+  q <- tail_mass(type, ctx, k, first, NULL, lr_obs, engine)
+  if (log.p) log_mass(q) else prob_double(q)
 }
 
-
-# -----------------------------------------------------------------------
-#  Print method for back‑test results
-# -----------------------------------------------------------------------
-
-#' Print method for ExactVaRBacktest
-#'
-#' @param x      An object of class 'ExactVaRBacktest'.
-#' @param digits Number of digits to print.
-#' @param ...    Further arguments passed to or from other methods (ignored).
-#' @return The input object \code{x}, returned invisibly (class \code{ExactVaRBacktest}).
-#' @details Prints the test name, sample size \eqn{n}, model alpha, significance level,
-#'   LR statistic, exact p-value, and the decision at the specified level.
-#' @method print ExactVaRBacktest
+#' Inclusive right-tail probability at a numerical LR cutoff
+#' @inheritParams lr_uc_dist
+#' @param lr_obs Literal numeric LR cutoff, possibly infinite. Rounding an
+#'   observed statistic to a scalar can move it across a probability atom.
+#'   Use backtest_lr() on the observations for an exact observation-based tail.
+#' @param log.p Logical. Return the natural logarithm of the probability.
+#' @return Probability of an LR at least as large as the supplied cutoff, or
+#'   its natural logarithm if requested.
 #' @export
-print.ExactVaRBacktest <- function(x,
-                                   digits = max(3L, getOption("digits") - 3L),
-                                   ...) {
-  digits <- max(1L, as.integer(digits))
-  test_name <- switch(
-    x$type,
-    uc  = "Unconditional coverage (LR_uc)",
-    ind = "Independence (LR_ind)",
-    cc  = "Conditional coverage (LR_cc)"
-  )
-  
-  stat_fmt <- formatC(x$stat, format = "f", digits = digits)
-  pval_fmt <- formatC(x$pval, format = "f", digits = digits)
-  lvl_fmt  <- formatC(x$sig * 100, format = "f", digits = 2)
-  decision <- if (x$reject)
-    paste0("REJECT null at ", lvl_fmt, "% level")
-  else
-    paste0("fail to reject at ", lvl_fmt, "% level")
-  
-  cat("Exact finite-sample back-test\n",
-      "--------------------------------\n",
-      sprintf("%-15s: %s\n",  "Test",           test_name),
-      sprintf("%-15s: %d\n",  "Sample size",    x$n),
-      sprintf("%-15s: %.4f\n","Model alpha",    x$alpha),
-      sprintf("%-15s: %.4f\n","Signif. level",  x$sig),
-      sprintf("%-15s: %s\n",  "LR statistic",   stat_fmt),
-      sprintf("%-15s: %s\n",  "Exact p-value",  pval_fmt),
-      sprintf("%-15s: %s\n",  "Decision",       decision),
-      sep = "")
-  invisible(x)
+pval_lr_uc <- function(lr_obs, n, alpha = 0.05, log.p = FALSE) {
+  literal_tail("uc", lr_obs, n, alpha, NULL, NULL, log.p, "auto")
 }
-# -----------------------------------------------------------------------
-#  Single‑test back‑test helper
-# -----------------------------------------------------------------------
 
-#' Exact finite‑sample back‑test for a VaR exception series
-#'
-#' @inheritParams lr_ind_stat
-#' @param type `"uc"`, `"ind"` or `"cc"`.
-#' @param sig  Significance level (default `0.05`).
-#' @param prune_threshold Passed to the dynamic‑programming engine.
-#' @return An object of class \code{"ExactVaRBacktest"} (a named list) with components:
-#'   \code{stat} (numeric LR statistic),
-#'   \code{pval} (numeric exact \eqn{p}-value in \eqn{[0,1]}),
-#'   \code{reject} (logical; \code{TRUE} if p < sig),
-#'   \code{type} (character; one of \code{"uc"}, \code{"ind"}, \code{"cc"}),
-#'   \code{alpha} (numeric model exception probability),
-#'   \code{sig} (numeric significance level),
-#'   \code{n} (integer sample size).
-#'
+#' @rdname pval_lr_uc
+#' @export
+pval_lr_ind <- function(lr_obs, n, alpha = 0.05, prune_threshold = 0, ..., k = NULL,
+                        log.p = FALSE, engine = c("auto", "cpp", "R")) {
+  if (...length()) stop("Supply k, log.p and engine by name.")
+  check_prune(prune_threshold)
+  literal_tail("ind", lr_obs, n, alpha, k, NULL, log.p, match.arg(engine))
+}
+
+#' @rdname pval_lr_uc
+#' @export
+pval_lr_cc <- function(lr_obs, n, alpha = 0.05, prune_threshold = 0, ..., first = NULL,
+                       log.p = FALSE, engine = c("auto", "cpp", "R")) {
+  if (...length()) stop("Supply first, log.p and engine by name.")
+  check_prune(prune_threshold)
+  literal_tail("cc", lr_obs, n, alpha, NULL, first, log.p, match.arg(engine))
+}
+
+#' Exact finite-sample VaR backtests
+#' @inheritParams lr_uc_stat
+#' @inheritParams lr_uc_dist
+#' @param type One of "uc", "ind" or "cc".
+#' @param sig Significance level between zero and one, inclusive. Reject when the exact p-value is
+#'   strictly smaller than the supplied level.
+#' @return backtest_lr() returns an ExactVaRBacktest with stat, pval, log_pval,
+#'   reject, type, alpha, sig, n, k and first. backtest_all() returns an
+#'   ExactVaRBacktestAll with a result for each test and shared sample metadata.
+#'   A calibration failure warns and gives the affected test status
+#'   `unavailable`, a diagnostic message, and missing probability and decision.
+#'   Successful calibrations have status `ok`.
 #' @examples
-#' set.seed(123)
-#' x <- rbinom(250, 1, 0.01)
-#' backtest_lr(x, alpha = 0.01, type = "uc")
+#' x <- c(0, 1, 0, 1)
+#' backtest_lr(x, type = "ind")
+#' backtest_all(x, alpha = 0.25)
 #' @export
-backtest_lr <- function(x,
-                        alpha = 0.05,
-                        type  = c("uc", "ind", "cc"),
-                        sig   = 0.05,
-                        prune_threshold = 1e-15) {
-  
+backtest_lr <- function(x, alpha = 0.05, type = c("uc", "ind", "cc"), sig = 0.05,
+                        prune_threshold = 0) {
   type <- match.arg(type)
-  n    <- length(x)
-  if (n < 1) stop("Series 'x' must have positive length.")
-  
-  if (type == "uc") {
-    stat <- lr_uc_stat(x, alpha)
-    pval <- pval_lr_uc(stat, n, alpha)
-  } else if (type == "ind") {
-    stat <- lr_ind_stat(x, alpha)
-    pval <- pval_lr_ind(stat, n, alpha, prune_threshold)
-  } else {
-    stat <- lr_cc_stat(x, alpha)
-    pval <- pval_lr_cc(stat, n, alpha, prune_threshold)
-  }
-  
-  obj <- list(
-    stat   = stat,
-    pval   = pval,
-    reject = (pval < sig),
-    type   = type,
-    alpha  = alpha,
-    sig    = sig,
-    n      = n
-  )
-  class(obj) <- "ExactVaRBacktest"
-  obj
+  s <- sample_counts(x)
+  check_alpha(alpha)
+  check_sig(sig)
+  check_prune(prune_threshold)
+  result <- sample_result(s, alpha, type, sig)
+  structure(c(result[c("stat", "pval", "reject")],
+              list(type = type, alpha = alpha, sig = sig, n = s$n),
+              result[setdiff(names(result), c("stat", "pval", "reject"))],
+              s[c("k", "first")]), class = "ExactVaRBacktest")
 }
 
-# -----------------------------------------------------------------------
-#  All in one three‑test back‑tester
-# -----------------------------------------------------------------------
-
-#' Exact UC/IND/CC back‑tests in one call
-#'
-#' @inheritParams lr_ind_stat
-#' @param sig  Significance level (default `0.05`).
-#' @param prune_threshold Passed to the dynamic programming engine.
-#' @return An object of class \code{"ExactVaRBacktestAll"} (a named list) with components:
-#'   \code{uc}, \code{ind}, \code{cc} (each a list with \code{stat}, \code{pval}, \code{reject}),
-#'   and scalars \code{sig} (significance level), \code{alpha} (model exception probability),
-#'   \code{n} (sample size).
-#'
-#' @examples
-#' set.seed(1)
-#' x <- rbinom(300, 1, 0.02)
-#' backtest_all(x, alpha = 0.02)
+#' @rdname backtest_lr
 #' @export
-backtest_all <- function(x,
-                         alpha = 0.05,
-                         sig   = 0.05,
-                         prune_threshold = 1e-15) {
-  
-  n <- length(x)
-  if (n < 1) stop("Series 'x' must have positive length.")
-  
-  dist_cc  <- lr_cc_dist(n, alpha, prune_threshold)
-  dist_ind <- lr_ind_dist(n, alpha, prune_threshold)
-  
-  stat_uc  <- lr_uc_stat(x, alpha)
-  stat_ind <- lr_ind_stat(x, alpha)
-  stat_cc  <- lr_cc_stat(x, alpha)
-  
-  p_uc  <- sum(dist_cc$prob_uc[dist_cc$LR_uc >= stat_uc])
-  p_cc  <- sum(dist_cc$prob_cc[dist_cc$LR_cc >= stat_cc])
-  p_ind <- sum(dist_ind$prob   [dist_ind$LR    >= stat_ind])
-  
-  obj <- list(
-    uc  = list(stat = stat_uc,  pval = p_uc,  reject = p_uc  < sig),
-    ind = list(stat = stat_ind, pval = p_ind, reject = p_ind < sig),
-    cc  = list(stat = stat_cc,  pval = p_cc,  reject = p_cc  < sig),
-    sig   = sig,
-    alpha = alpha,
-    n     = n
-  )
-  class(obj) <- "ExactVaRBacktestAll"
-  obj
+backtest_all <- function(x, alpha = 0.05, sig = 0.05, prune_threshold = 0) {
+  s <- sample_counts(x)
+  check_alpha(alpha)
+  check_sig(sig)
+  check_prune(prune_threshold)
+  tests <- lapply(c("uc", "ind", "cc"), function(type) sample_result(s, alpha, type, sig))
+  names(tests) <- c("uc", "ind", "cc")
+  structure(c(tests, list(sig = sig, alpha = alpha), s[c("n", "k", "first")]),
+            class = "ExactVaRBacktestAll")
 }
 
-# -----------------------------------------------------------------------
-#  Print method for ExactVaRBacktestAll
-# -----------------------------------------------------------------------
+print_result <- function(x, type, sig, digits, k, first) {
+  title <- switch(type, uc = "Unconditional coverage", ind = "Independence",
+                  cc = "Conditional coverage")
+  if (type == "ind" && length(k)) title <- paste0(title, " (given K = ", k, ")")
+  if (type == "cc" && length(first)) title <- paste0(title, " (given first hit = ", first, ")")
+  show_num <- function(v) format(v, digits = digits, trim = TRUE)
+  p <- show_num(x$pval)
+  if (isTRUE(x$pval == 0) && length(x$log_pval) && is.finite(x$log_pval))
+    p <- paste0("below double range (log p = ", show_num(x$log_pval), ")")
+  decision <- if (isTRUE(x$reject)) "reject" else if (identical(x$reject, FALSE))
+    "fail to reject" else "unavailable"
+  cat(title, "\n", "  LR = ", show_num(x$stat), ", p = ", p, "\n",
+      "  Decision at ", show_num(sig), " = ", decision, "\n", sep = "")
+  if (!is.null(x$message)) cat("  ", x$message, "\n", sep = "")
+}
 
-#' Print method for ExactVaRBacktestAll
-#'
-#' @param x      An object of class 'ExactVaRBacktestAll'.
-#' @param digits Number of digits to print.
-#' @param ...    Further arguments passed to or from other methods (ignored).
-#' @return The input object \code{x}, returned invisibly (class \code{ExactVaRBacktestAll}).
-#' @details Prints a header with sample size \eqn{n}, model alpha and significance level,
-#'   followed by per-test blocks for UC, IND, and CC: LR statistic, exact p-value,
-#'   and the decision at the specified level.
-#' @method print ExactVaRBacktestAll
+#' Print an exact finite-sample backtest
+#' @param x A backtest result.
+#' @param digits Number of significant digits for display.
+#' @param ... Additional arguments, ignored.
+#' @return x, invisibly.
 #' @export
-print.ExactVaRBacktestAll <- function(x,
-                                      digits = max(3L, getOption("digits") - 3L),
-                                      ...) {
-  digits <- max(1L, as.integer(digits))
-  
-  # header printed once
-  cat("Exact finite sample backtest\n\n",
-      sprintf("%-15s: %d\n",  "Sample size",   x$n),
-      sprintf("%-15s: %.4f\n","Model alpha",   x$alpha),
-      sprintf("%-15s: %.4f\n","Signif. level", x$sig),
-      sep = "")
-  
-  print_one <- function(res, title) {
-    stat_fmt <- formatC(res$stat, format = "f", digits = digits)
-    pval_fmt <- formatC(res$pval, format = "f", digits = digits)
-    lvl_fmt  <- formatC(x$sig * 100, format = "f", digits = 2)
-    decision <- if (res$reject)
-      paste0("REJECT null at ", lvl_fmt, "% level")
-    else
-      paste0("fail to reject at ", lvl_fmt, "% level")
-    
-    cat("--------------------------------\n",
-        sprintf("%-15s: %s\n",  "Test",          title),
-        sprintf("%-15s: %s\n",  "LR statistic",  stat_fmt),
-        sprintf("%-15s: %s\n",  "Exact p-value", pval_fmt),
-        sprintf("%-15s: %s\n",  "Decision",      decision),
-        sep = "")
-  }
-  
-  print_one(x$uc,  "Unconditional coverage (LR_uc)")
-  print_one(x$ind, "Independence (LR_ind)")
-  print_one(x$cc,  "Conditional coverage (LR_cc)")
-  
+print.ExactVaRBacktest <- function(x, digits = max(3L, getOption("digits") - 3L), ...) {
+  cat("Exact finite-sample backtest, n =", x$n)
+  if (x$type != "ind") cat(" and model alpha =", format(x$alpha))
+  cat("\n")
+  print_result(x, x$type, x$sig, digits, x$k, x$first)
   invisible(x)
 }
 
+#' @rdname print.ExactVaRBacktest
+#' @export
+print.ExactVaRBacktestAll <- function(x, digits = max(3L, getOption("digits") - 3L), ...) {
+  cat("Exact finite-sample backtests, n =", x$n, "and model alpha =", format(x$alpha), "\n")
+  for (type in c("uc", "ind", "cc")) print_result(x[[type]], type, x$sig, digits, x$k, x$first)
+  invisible(x)
+}

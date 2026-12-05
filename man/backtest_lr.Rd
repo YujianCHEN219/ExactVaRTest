@@ -2,42 +2,46 @@
 % Please edit documentation in R/wrappers.R
 \name{backtest_lr}
 \alias{backtest_lr}
-\title{Exact finite‑sample back‑test for a VaR exception series}
+\alias{backtest_all}
+\title{Exact finite-sample VaR backtests}
 \usage{
 backtest_lr(
   x,
   alpha = 0.05,
   type = c("uc", "ind", "cc"),
   sig = 0.05,
-  prune_threshold = 1e-15
+  prune_threshold = 0
 )
+
+backtest_all(x, alpha = 0.05, sig = 0.05, prune_threshold = 0)
 }
 \arguments{
-\item{x}{0/1 exception series.}
+\item{x}{Nonempty ordered vector of binary exception indicators.}
 
-\item{alpha}{Exception probability.}
+\item{alpha}{Model exception probability strictly between 0 and 1, interpreted
+as its supplied binary numeric value. IND accepts it for compatibility.}
 
-\item{type}{\code{"uc"}, \code{"ind"} or \code{"cc"}.}
+\item{type}{One of "uc", "ind" or "cc".}
 
-\item{sig}{Significance level (default \code{0.05}).}
+\item{sig}{Significance level between zero and one, inclusive. Reject when the exact p-value is
+strictly smaller than the supplied level.}
 
-\item{prune_threshold}{Passed to the dynamic‑programming engine.}
+\item{prune_threshold}{Deprecated. Positive thresholds generate a warning.
+All exact computations retain the full probability mass.}
 }
 \value{
-An object of class \code{"ExactVaRBacktest"} (a named list) with components:
-\code{stat} (numeric LR statistic),
-\code{pval} (numeric exact \eqn{p}-value in \eqn{[0,1]}),
-\code{reject} (logical; \code{TRUE} if p < sig),
-\code{type} (character; one of \code{"uc"}, \code{"ind"}, \code{"cc"}),
-\code{alpha} (numeric model exception probability),
-\code{sig} (numeric significance level),
-\code{n} (integer sample size).
+backtest_lr() returns an ExactVaRBacktest with stat, pval, log_pval,
+reject, type, alpha, sig, n, k and first. backtest_all() returns an
+ExactVaRBacktestAll with a result for each test and shared sample metadata.
+A calibration failure warns and gives the affected test status
+\code{unavailable}, a diagnostic message, and missing probability and decision.
+Successful calibrations have status \code{ok}.
 }
 \description{
-Exact finite‑sample back‑test for a VaR exception series
+Exact finite-sample VaR backtests
 }
 \examples{
-set.seed(123)
-x <- rbinom(250, 1, 0.01)
-backtest_lr(x, alpha = 0.01, type = "uc")
+x <- c(0, 1, 0, 1)
+backtest_lr(x, type = "ind")
+backtest_all(x, alpha = 0.25)
 }
