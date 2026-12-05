@@ -35,14 +35,16 @@ jobs:
         if: runner.os == 'macOS' && matrix.r == 'devel'
         shell: bash
         run: |
-          brew install gmp mpfr
+          brew install gmp mpfr gettext
           gmp_dir="$(brew --prefix gmp)"
           mpfr_dir="$(brew --prefix mpfr)"
+          gettext_dir="$(brew --prefix gettext)"
           test -f "$gmp_dir/include/gmp.h"
           test -f "$mpfr_dir/include/mpfr.h"
+          test -f "$gettext_dir/include/libintl.h"
           mkdir -p "$HOME/.R"
-          echo "CPPFLAGS += -I$gmp_dir/include -I$mpfr_dir/include" >> "$HOME/.R/Makevars"
-          echo "LDFLAGS += -L$gmp_dir/lib -L$mpfr_dir/lib" >> "$HOME/.R/Makevars"
+          echo "CPPFLAGS += -I$gmp_dir/include -I$mpfr_dir/include -I$gettext_dir/include" >> "$HOME/.R/Makevars"
+          echo "LDFLAGS += -L$gmp_dir/lib -L$mpfr_dir/lib -L$gettext_dir/lib" >> "$HOME/.R/Makevars"
           {
             echo "gmp_INCLUDE=$gmp_dir/include"
             echo "gmp_LDFLAGS=$gmp_dir/lib"
