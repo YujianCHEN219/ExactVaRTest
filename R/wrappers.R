@@ -213,10 +213,12 @@ print_result <- function(x, type, sig, digits, k, first) {
 }
 
 #' Print an exact finite-sample backtest
-#' @param x A backtest result.
+#' @param x An object of class `ExactVaRBacktest` or `ExactVaRBacktestAll`.
 #' @param digits Number of significant digits for display.
 #' @param ... Additional arguments, ignored.
-#' @return x, invisibly.
+#' @return The input object `x`, returned invisibly with its original class.
+#'   The method prints the likelihood-ratio statistic, exact p-value, and
+#'   decision for each test in `x`.
 #' @export
 print.ExactVaRBacktest <- function(x, digits = max(3L, getOption("digits") - 3L), ...) {
   cat("Exact finite-sample backtest, n =", x$n)

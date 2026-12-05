@@ -93,7 +93,7 @@ jobs:
           archive <- "ExactVaRTest_0.2.0.tar.gz"
           sha <- digest::digest(file = archive, algo = "sha256")
           stopifnot(identical(sha, substr(readLines("SHA256SUMS"), 1, 64)),
-                    identical(sha, "2353fb0573bd2edb41bf037f81a4cb7ac677ea90c648d24aa2807f39b635c6fe"))
+                    identical(sha, "d7981f98f10b299d1fd22ee7735e3f3de5cbead1190d637c4fa813bc51ba8ae9"))
           cat(sha, "\n")
           print(Sys.which(c("pdflatex", "makeindex", "texi2dvi", "texify")))
           print(getOption("texi2dvi"))
@@ -138,4 +138,4 @@ jobs:
           log <- readLines("preflight-input/ExactVaRTest.Rcheck/00check.log")
           status <- grep("^Status:", log, value = TRUE)
           print(status)
-          stopifnot(length(status) == 1L, !grepl("ERROR|WARNING", status))
+          stopifnot(identical(status, "Status: OK"))
