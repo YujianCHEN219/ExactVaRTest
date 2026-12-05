@@ -34,7 +34,11 @@ foreach ($p in $packages) {
   }
   if (!$ok) { throw "Cannot verify $archive" }
   $tree = if ($p.Relocated) { Join-Path $root 'texmf-dist' } else { $root }
-  tar.exe -xf $dest -C $tree
+  # Git for Windows also provides a tar which interprets drive letters as hosts.
+  & "$env:SystemRoot/System32/tar.exe" -xf $dest -C $tree
+  if ($LASTEXITCODE -ne 0) {
+    python -c "import sys, tarfile; tarfile.open(sys.argv[1], 'r:xz').extractall(sys.argv[2], filter='data')" $dest $tree
+  }
   if ($LASTEXITCODE -ne 0) { throw "Extraction failed for $archive" }
 }
 mktexlsr
