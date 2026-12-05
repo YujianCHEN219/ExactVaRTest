@@ -1,4 +1,4 @@
-# ExactVaRTest development version
+# ExactVaRTest 0.2.0
 
 * The independence test (IND) uses Christoffersen's transition statistic and conditions on the observed number of exceptions. Its finite-sample p-value is valid under an IID Bernoulli null with an unknown common rate.
 * Conditional coverage (CC) uses the likelihood of the n − 1 transitions given the first hit. Its coverage component uses the subsequent n − 1 observations. The CC reference distribution fixes the observed first hit. Standalone Kupiec UC continues to use all n observations.

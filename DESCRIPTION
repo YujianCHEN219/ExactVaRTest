@@ -1,6 +1,6 @@
 Package: ExactVaRTest
 Title: Exact Finite-Sample Value-at-Risk Back-Testing
-Version: 0.1.3.9000
+Version: 0.2.0
 Language: en-US
 Authors@R:
     person("Yujian", "Chen",

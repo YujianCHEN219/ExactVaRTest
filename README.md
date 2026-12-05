@@ -18,9 +18,9 @@ level at which you test it.
 
 Published releases are available from
 [CRAN](https://CRAN.R-project.org/package=ExactVaRTest). The examples
-below use the development interface introduced after 0.1.3. To install
-this source checkout with its tutorial, run the following command from
-the package directory.
+below use the interface introduced in 0.2.0. To install this source
+checkout with its tutorial, run the following command from the package
+directory.
 
 ``` r
 # install.packages("remotes")
