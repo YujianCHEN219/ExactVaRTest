@@ -43,6 +43,27 @@ jobs:
           run-id: "47559759572"
           github-token: ${{ github.token }}
           path: preflight-input
+      - name: Install HTML Tidy on Linux
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y tidy
+          tidy -version
+      - name: Install HTML Tidy on macOS
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          brew install tidy-html5
+          echo "$(brew --prefix tidy-html5)/bin" >> "$GITHUB_PATH"
+          "$(brew --prefix tidy-html5)/bin/tidy" -version
+      - name: Prepare PDF tools on Unix
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          tlmgr install collection-fontsrecommended inconsolata makeindex fancyvrb upquote
+          pdflatex --version
+          command -v makeindex
       - name: Verify the Windows manual toolchain
         if: runner.os == 'Windows'
         shell: pwsh
@@ -52,9 +73,10 @@ jobs:
             $env:PATH = "$bin;$env:PATH"
             $bin | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
           }
-          Get-Command pdflatex, makeindex, tlmgr
+          Get-Command pdflatex, tlmgr
           tlmgr install collection-fontsrecommended inconsolata makeindex fancyvrb upquote
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-Command makeindex
           'R_TEXI2DVICMD=emulation' | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
       - name: Run CRAN checks on the shared archive
         shell: Rscript {0}
@@ -67,7 +89,7 @@ jobs:
           cat(sha, "\n")
           print(Sys.which(c("pdflatex", "makeindex", "texi2dvi", "texify")))
           print(getOption("texi2dvi"))
-          Sys.unsetenv("NOT_CRAN")
+          Sys.unsetenv(c("NOT_CRAN", "_R_CHECK_SYSTEM_CLOCK_"))
           win <- .Platform$OS.type == "windows"
           cmd <- file.path(R.home("bin"), if (win) "Rcmd.exe" else "R")
           status <- system2(cmd, c(if (!win) "CMD", "check", "--as-cran", archive))
