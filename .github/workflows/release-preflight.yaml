@@ -20,6 +20,8 @@ jobs:
           - {os: windows-latest, r: release}
           - {os: windows-latest, r: devel}
           - {os: macos-latest, r: release}
+          - {os: macos-latest, r: oldrel-1}
+          - {os: macos-latest, r: devel}
     name: ${{ matrix.os }} / R-${{ matrix.r }}
     steps:
       - uses: actions/checkout@v4
@@ -37,12 +39,6 @@ jobs:
             any::rmarkdown
             any::testthat
             any::V8
-      - uses: actions/download-artifact@v4
-        with:
-          name: release-source
-          run-id: "47559759572"
-          github-token: ${{ github.token }}
-          path: preflight-input
       - name: Install HTML Tidy on Linux
         if: runner.os == 'Linux'
         shell: bash
@@ -76,7 +72,7 @@ jobs:
           archive <- "ExactVaRTest_0.2.0.tar.gz"
           sha <- digest::digest(file = archive, algo = "sha256")
           stopifnot(identical(sha, substr(readLines("SHA256SUMS"), 1, 64)),
-                    identical(sha, "21aa926e37c81bf54c0351c18764a472d9de5ed740415d83682782b533a7adef"))
+                    identical(sha, "2353fb0573bd2edb41bf037f81a4cb7ac677ea90c648d24aa2807f39b635c6fe"))
           cat(sha, "\n")
           print(Sys.which(c("pdflatex", "makeindex", "texi2dvi", "texify")))
           print(getOption("texi2dvi"))
