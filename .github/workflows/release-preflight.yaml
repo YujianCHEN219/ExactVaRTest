@@ -1,0 +1,110 @@
+name: Release preflight
+
+on:
+  push:
+    branches: [checks/0.2.0-preflight]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: release
+          use-public-rspm: true
+      - uses: r-lib/actions/setup-pandoc@v2
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          extra-packages: |
+            any::xts
+            any::knitr
+            any::rmarkdown
+            any::testthat
+      - name: Build once with the vignette
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/source"
+          cd "$RUNNER_TEMP/source"
+          R CMD build "$GITHUB_WORKSPACE"
+          sha256sum ExactVaRTest_0.2.0.tar.gz > SHA256SUMS
+          cat SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-source
+          path: ${{ runner.temp }}/source/
+          if-no-files-found: error
+
+  check:
+    needs: build
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-latest, r: release}
+          - {os: ubuntu-latest, r: devel}
+          - {os: windows-latest, r: release}
+          - {os: windows-latest, r: devel}
+          - {os: macos-latest, r: release}
+    name: ${{ matrix.os }} / R-${{ matrix.r }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: ${{ matrix.r }}
+          use-public-rspm: true
+      - uses: r-lib/actions/setup-pandoc@v2
+      - uses: r-lib/actions/setup-tinytex@v2
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          extra-packages: |
+            any::xts
+            any::knitr
+            any::rmarkdown
+            any::testthat
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-source
+          path: preflight-input
+      - name: Run CRAN checks on the shared archive
+        shell: bash
+        run: |
+          cd preflight-input
+          Rscript --vanilla -e 'f <- "ExactVaRTest_0.2.0.tar.gz"; expected <- substr(readLines("SHA256SUMS"),1,64); stopifnot(identical(digest::digest(file=f,algo="sha256"), expected)); cat(expected,"\n")'
+          unset NOT_CRAN
+          R CMD check --as-cran ExactVaRTest_0.2.0.tar.gz
+      - name: Run every package assertion on the installed archive
+        shell: Rscript {0}
+        run: |
+          archive <- "preflight-input/ExactVaRTest_0.2.0.tar.gz"
+          lib <- normalizePath(tempdir(), winslash = "/")
+          install.packages(archive, lib = lib, repos = NULL, type = "source",
+                           INSTALL_opts = "--install-tests")
+          .libPaths(c(lib, .libPaths()))
+          Sys.setenv(NOT_CRAN = "true")
+          results <- as.data.frame(testthat::test_package("ExactVaRTest", reporter = "silent", stop_on_failure = TRUE))
+          counts <- colSums(results[c("passed", "failed", "error", "warning", "skipped")])
+          writeLines(paste(names(counts), counts), "preflight-input/assertions.txt")
+          print(counts)
+          stopifnot(counts[["passed"]] == 126L, all(counts[-1L] == 0L))
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: results-${{ matrix.os }}-${{ matrix.r }}
+          path: |
+            preflight-input/ExactVaRTest.Rcheck/00check.log
+            preflight-input/ExactVaRTest.Rcheck/00install.out
+            preflight-input/ExactVaRTest.Rcheck/tests/*.Rout*
+            preflight-input/assertions.txt
+          if-no-files-found: warn
+      - name: Check final status for errors and warnings
+        shell: Rscript {0}
+        run: |
+          log <- readLines("preflight-input/ExactVaRTest.Rcheck/00check.log")
+          status <- grep("^Status:", log, value = TRUE)
+          print(status)
+          stopifnot(length(status) == 1L, !grepl("ERROR|WARNING", status))
