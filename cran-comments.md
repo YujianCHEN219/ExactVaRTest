@@ -6,9 +6,9 @@ The independence test now conditions on the observed number of exceptions. The c
 
 ## Candidate and checks
 
-The final 0.2.0 source archive was built from commit `0d922d1` with R 4.6.1 on macOS arm64. Its SHA-256 is `2353fb0573bd2edb41bf037f81a4cb7ac677ea90c648d24aa2807f39b635c6fe`.
+The 0.2.0 source archive corresponds to commit `7acddf0` and was built with R 4.6.1 on macOS arm64. It includes the regenerated help for both print methods, describing the output and the class of the invisibly returned object. Its SHA-256 is `d7981f98f10b299d1fd22ee7735e3f3de5cbead1190d637c4fa813bc51ba8ae9`.
 
-Each of the seven hosted jobs verified the archive checksum before running `R CMD check --as-cran`. All seven reported `Status: OK` (0 errors, 0 warnings, 0 notes), including examples, vignette rebuilding, and the PDF and HTML manuals. Each job also installed the archive and ran all 126 package assertions without skips. [GitHub Actions run](https://github.com/YujianCHEN219/ExactVaRTest/actions/runs/47573716772)
+Each of the seven hosted jobs verified the archive checksum before running `R CMD check --as-cran`. All seven reported `Status: OK` (0 errors, 0 warnings, 0 notes), including examples, vignette rebuilding, and the PDF and HTML manuals. Each job also installed the archive and ran all 126 package assertions without skips. [GitHub Actions run](https://github.com/YujianCHEN219/ExactVaRTest/actions/runs/47578677942)
 
 | Hosted environment | R versions checked |
 |---|---|
@@ -16,7 +16,7 @@ Each of the seven hosted jobs verified the archive checksum before running `R CM
 | Windows x64 | R 4.6.2 and R-devel r90926 |
 | macOS arm64 | R 4.5.3, R 4.6.2 and R-devel r91024 |
 
-On local macOS arm64, R 4.5.3, R 4.6.1 and R-devel r90597 each passed all 126 package assertions and all 2,550 independent small-sample reference cases using the same archive. The local environment could not resolve external hosts for the CRAN incoming and clock checks. Local checks also reported a temporary file from Apple's `xcrun`. The online check results in the table are from the hosted jobs.
+On local macOS arm64, R 4.5.3, R 4.6.1 and R-devel r90597 each passed all 126 package assertions and 2,550 independent small-sample reference cases. Each also verified the installed help, printed fields and invisible return of the original object for both print methods. The local environment could not resolve external hosts for the CRAN incoming and clock checks. The release and development checks were repeated with remote incoming checks disabled. The completed local checks also reported a temporary file from Apple's `xcrun`. The online check results in the table are from the hosted jobs.
 
 ## Reverse dependencies
 
