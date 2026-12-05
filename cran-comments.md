@@ -6,18 +6,17 @@ The independence test now conditions on the observed number of exceptions. The c
 
 ## Candidate and checks
 
-The candidate was built with R 4.6.2 on Ubuntu. All checks use the same source archive, with SHA-256 `21aa926e37c81bf54c0351c18764a472d9de5ed740415d83682782b533a7adef`.
+The final 0.2.0 source archive was built from commit `0d922d1` with R 4.6.1 on macOS arm64. Its SHA-256 is `2353fb0573bd2edb41bf037f81a4cb7ac677ea90c648d24aa2807f39b635c6fe`.
 
-Every environment reported `Status: OK` for `R CMD check --as-cran` (0 errors, 0 warnings, 0 notes). The checks included examples, vignette rebuilding and the PDF and HTML manuals. All 126 package assertions also passed without skips after installation from the archive.
+Each of the seven hosted jobs verified the archive checksum before running `R CMD check --as-cran`. All seven reported `Status: OK` (0 errors, 0 warnings, 0 notes), including examples, vignette rebuilding, and the PDF and HTML manuals. Each job also installed the archive and ran all 126 package assertions without skips. [GitHub Actions run](https://github.com/YujianCHEN219/ExactVaRTest/actions/runs/47573716772)
 
-| Environment | R versions checked |
+| Hosted environment | R versions checked |
 |---|---|
-| Ubuntu 26.04.1 LTS x86_64 | R 4.6.2 and R-devel r91029 |
-| Windows Server x64 | R 4.6.2 and R-devel r90926 |
-| macOS 26.7.2 arm64 | R 4.6.2 |
-| Local macOS 27.2.1 arm64 | R 4.5.3, R 4.6.1 and R-devel r90597 |
+| Ubuntu x86_64 | R 4.6.2 and R-devel r91029 |
+| Windows x64 | R 4.6.2 and R-devel r90926 |
+| macOS arm64 | R 4.5.3, R 4.6.2 and R-devel r91024 |
 
-All three local R versions also matched 2,550 independent small-sample reference cases. The five hosted check jobs and their individual logs are in the [GitHub Actions run](https://github.com/YujianCHEN219/ExactVaRTest/actions/runs/47562483374).
+On local macOS arm64, R 4.5.3, R 4.6.1 and R-devel r90597 each passed all 126 package assertions and all 2,550 independent small-sample reference cases using the same archive. The local environment could not resolve external hosts for the CRAN incoming and clock checks. Local checks also reported a temporary file from Apple's `xcrun`. The online check results in the table are from the hosted jobs.
 
 ## Reverse dependencies
 
