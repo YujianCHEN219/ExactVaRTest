@@ -200,7 +200,7 @@ print_result <- function(x, type, sig, digits, k, first) {
   title <- switch(type, uc = "Unconditional coverage", ind = "Independence",
                   cc = "Conditional coverage")
   if (type == "ind" && length(k)) title <- paste0(title, " (given K = ", k, ")")
-  if (type == "cc" && length(first)) title <- paste0(title, " (given first hit = ", first, ")")
+  if (type == "cc" && length(first)) title <- paste0(title, " (given first observation = ", first, ")")
   show_num <- function(v) format(v, digits = digits, trim = TRUE)
   p <- show_num(x$pval)
   if (isTRUE(x$pval == 0) && length(x$log_pval) && is.finite(x$log_pval))
