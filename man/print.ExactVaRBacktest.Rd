@@ -10,14 +10,16 @@
 \method{print}{ExactVaRBacktestAll}(x, digits = max(3L, getOption("digits") - 3L), ...)
 }
 \arguments{
-\item{x}{A backtest result.}
+\item{x}{An object of class \code{ExactVaRBacktest} or \code{ExactVaRBacktestAll}.}
 
 \item{digits}{Number of significant digits for display.}
 
 \item{...}{Additional arguments, ignored.}
 }
 \value{
-x, invisibly.
+The input object \code{x}, returned invisibly with its original class.
+The method prints the likelihood-ratio statistic, exact p-value, and
+decision for each test in \code{x}.
 }
 \description{
 Print an exact finite-sample backtest
