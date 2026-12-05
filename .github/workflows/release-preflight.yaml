@@ -6,40 +6,10 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
-  build:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: r-lib/actions/setup-r@v2
-        with:
-          r-version: release
-          use-public-rspm: true
-      - uses: r-lib/actions/setup-pandoc@v2
-      - uses: r-lib/actions/setup-r-dependencies@v2
-        with:
-          extra-packages: |
-            any::xts
-            any::knitr
-            any::rmarkdown
-            any::testthat
-      - name: Build once with the vignette
-        shell: bash
-        run: |
-          mkdir -p "$RUNNER_TEMP/source"
-          cd "$RUNNER_TEMP/source"
-          R CMD build "$GITHUB_WORKSPACE"
-          sha256sum ExactVaRTest_0.2.0.tar.gz > SHA256SUMS
-          cat SHA256SUMS
-      - uses: actions/upload-artifact@v4
-        with:
-          name: release-source
-          path: ${{ runner.temp }}/source/
-          if-no-files-found: error
-
   check:
-    needs: build
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -66,17 +36,46 @@ jobs:
             any::knitr
             any::rmarkdown
             any::testthat
+            any::V8
       - uses: actions/download-artifact@v4
         with:
           name: release-source
+          run-id: "47559759572"
+          github-token: ${{ github.token }}
           path: preflight-input
-      - name: Run CRAN checks on the shared archive
-        shell: bash
+      - name: Verify the Windows manual toolchain
+        if: runner.os == 'Windows'
+        shell: pwsh
         run: |
-          cd preflight-input
-          Rscript --vanilla -e 'f <- "ExactVaRTest_0.2.0.tar.gz"; expected <- substr(readLines("SHA256SUMS"),1,64); stopifnot(identical(digest::digest(file=f,algo="sha256"), expected)); cat(expected,"\n")'
-          unset NOT_CRAN
-          R CMD check --as-cran ExactVaRTest_0.2.0.tar.gz
+          $bin = Join-Path $env:APPDATA 'TinyTeX/bin/windows'
+          if (Test-Path (Join-Path $bin 'pdflatex.exe')) {
+            $env:PATH = "$bin;$env:PATH"
+            $bin | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+          }
+          Get-Command pdflatex, makeindex, tlmgr
+          tlmgr install collection-fontsrecommended inconsolata makeindex fancyvrb upquote
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          'R_TEXI2DVICMD=emulation' | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+      - name: Run CRAN checks on the shared archive
+        shell: Rscript {0}
+        run: |
+          setwd("preflight-input")
+          archive <- "ExactVaRTest_0.2.0.tar.gz"
+          sha <- digest::digest(file = archive, algo = "sha256")
+          stopifnot(identical(sha, substr(readLines("SHA256SUMS"), 1, 64)),
+                    identical(sha, "21aa926e37c81bf54c0351c18764a472d9de5ed740415d83682782b533a7adef"))
+          cat(sha, "\n")
+          print(Sys.which(c("pdflatex", "makeindex", "texi2dvi", "texify")))
+          print(getOption("texi2dvi"))
+          Sys.unsetenv("NOT_CRAN")
+          win <- .Platform$OS.type == "windows"
+          cmd <- file.path(R.home("bin"), if (win) "Rcmd.exe" else "R")
+          status <- system2(cmd, c(if (!win) "CMD", "check", "--as-cran", archive))
+          if (status != 0L) {
+            logs <- list.files("ExactVaRTest.Rcheck", "Rdlatex[.]log|manual.*[.]log", full.names = TRUE)
+            for (file in logs) cat(file, tail(readLines(file, warn = FALSE), 80L), sep = "\n")
+            quit(status = status)
+          }
       - name: Run every package assertion on the installed archive
         shell: Rscript {0}
         run: |
@@ -98,6 +97,8 @@ jobs:
           path: |
             preflight-input/ExactVaRTest.Rcheck/00check.log
             preflight-input/ExactVaRTest.Rcheck/00install.out
+            preflight-input/ExactVaRTest.Rcheck/Rdlatex.log
+            preflight-input/ExactVaRTest.Rcheck/*manual*.log
             preflight-input/ExactVaRTest.Rcheck/tests/*.Rout*
             preflight-input/assertions.txt
           if-no-files-found: warn
