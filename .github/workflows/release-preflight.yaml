@@ -64,20 +64,11 @@ jobs:
           tlmgr install collection-fontsrecommended inconsolata makeindex fancyvrb upquote
           pdflatex --version
           command -v makeindex
-      - name: Verify the Windows manual toolchain
+      - name: Prepare Windows fonts and the indexer
         if: runner.os == 'Windows'
         shell: pwsh
-        run: |
-          $bin = Join-Path $env:APPDATA 'TinyTeX/bin/windows'
-          if (Test-Path (Join-Path $bin 'pdflatex.exe')) {
-            $env:PATH = "$bin;$env:PATH"
-            $bin | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
-          }
-          Get-Command pdflatex, tlmgr
-          tlmgr install collection-fontsrecommended inconsolata makeindex fancyvrb upquote
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          Get-Command makeindex
-          'R_TEXI2DVICMD=emulation' | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+        timeout-minutes: 5
+        run: ./.github/workflows/preflight-tex.ps1
       - name: Run CRAN checks on the shared archive
         shell: Rscript {0}
         run: |
