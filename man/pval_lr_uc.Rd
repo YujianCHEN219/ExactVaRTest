@@ -49,15 +49,23 @@ All exact computations retain the full probability mass.}
 
 \item{k}{Observed total number of hits, required for IND.}
 
-\item{engine}{Transition-table enumerator: automatic selection, compiled
-C++, or R. Both enumerators share the same exact arithmetic.}
+\item{engine}{Transition-table enumerator. Choose automatic selection,
+compiled C++, or R. Both enumerators share the same exact arithmetic.}
 
 \item{first}{Observed first hit, required for CC.}
 }
 \value{
 Probability of an LR at least as large as the supplied cutoff, or
-its natural logarithm if requested.
+its natural logarithm if requested. A cutoff above all possible LR
+values gives probability zero and log probability \code{-Inf}.
 }
 \description{
 Inclusive right-tail probability at a numerical LR cutoff
+}
+\examples{
+pval_lr_ind(2, n = 4, k = 2)
+pval_lr_cc(2, n = 4, alpha = 0.25, first = 0)
+}
+\seealso{
+\code{\link[=backtest_lr]{backtest_lr()}}, \code{\link[=lr_uc_dist]{lr_uc_dist()}}
 }

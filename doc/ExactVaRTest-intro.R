@@ -1,311 +1,132 @@
-## ----include = FALSE----------------------------------------------------------
-NOT_CRAN <- identical(Sys.getenv("NOT_CRAN"), "true")
-
-knitr::opts_chunk$set(
-  collapse = TRUE,
-  comment  = "#>",
-  eval     = NOT_CRAN,
-  echo     = TRUE
-)
-
-## ----setup--------------------------------------------------------------------
+## ----setup, include=FALSE-----------------------------------------------------
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", error = FALSE,
+                      fig.width = 7, fig.height = 3.5, fig.align = "center")
 library(ExactVaRTest)
-
-## ----message=FALSE, warning=FALSE---------------------------------------------
-library(bench)
-library(dplyr)
-library(tidyr)
-library(purrr)
-library(knitr)
-
-n_vec     <- c(50, 100, 250, 500, 750, 1000)
-alpha_vec <- c(0.01, 0.025, 0.05)
-
-grid <- expand.grid(n = n_vec, alpha = alpha_vec, KEEP.OUT.ATTRS = FALSE)
-
-bench_one <- function(n, alpha, fun) {
-  bm <- bench::mark(
-    fun(n = n, alpha = alpha),
-    iterations = 3,
-    check = FALSE
-  )
-  tibble(
-    n        = n,
-    alpha    = alpha,
-    median_s = as.numeric(bm$median)
-  )
-}
-
-timings_ind <- pmap_dfr(grid, bench_one, fun = lr_ind_dist)
-
-timings_cc  <- pmap_dfr(grid, bench_one, fun = lr_cc_dist)
-
-fmt_wide <- function(df) {
-  df %>%
-    mutate(alpha = sprintf("alpha = %.3f", alpha)) %>%
-    pivot_wider(names_from = alpha, values_from = median_s) %>%
-    arrange(n)
-}
-
-table_ind <- fmt_wide(timings_ind)
-table_cc  <- fmt_wide(timings_cc)
-
-kable(
-  table_ind,
-  digits = 3,
-  col.names = c("n", "α = 0.010", "α = 0.025", "α = 0.050"),
-  caption   = "Median run-time (seconds) for lr_ind_dist()"
-)
-
-kable(
-  table_cc,
-  digits = 3,
-  col.names = c("n", "α = 0.010", "α = 0.025", "α = 0.050"),
-  caption   = "Median run-time (seconds) for lr_cc_dist()"
-)
-
-## ----message=FALSE, warning=FALSE---------------------------------------------
-library(xts)
-
-alpha  <- 0.01
-window <- 250
-
-local_file <- "inst/extdata/GSPC_close.rds"
-file_path  <- if (file.exists(local_file)) local_file else
-              system.file("extdata", "GSPC_close.rds", package = "ExactVaRTest")
-
-px  <- readRDS(file_path)
-ret <- diff(log(px), lag = 1)
-
-VaR <- rollapply(
-  ret, window,
-  function(r) quantile(r, alpha, na.rm = TRUE),
-  by.column = FALSE, align = "right"
-)
-
-keep <- complete.cases(ret, VaR)
-ret  <- ret[keep]
-VaR  <- coredata(VaR[keep])
-
-x <- ifelse(coredata(ret) < VaR, 1L, 0L)
-
-cat("Series length :", length(x), "\n")
-cat("Exception rate:", mean(x), "\n\n")
-
-bench_res <- bench::mark(
-  LR_ind = backtest_lr(x, alpha, "ind"),
-  LR_cc  = backtest_lr(x, alpha, "cc"),
-  iterations = 10,
-  check      = FALSE
-)
-
-suppressWarnings(
-  print(bench_res[, c("expression", "median")])
-)
-
-res_ind <- backtest_lr(x, alpha, "ind")
-res_cc  <- backtest_lr(x, alpha, "cc")
-
-cat("\n--- Independence test ---\n")
-print(res_ind)
-
-cat("\n--- Conditional-coverage test ---\n")
-print(res_cc)
-
-## ----message=FALSE, warning=FALSE---------------------------------------------
-n      <- 250
-alpha  <- 0.01
-
-d_ind <- lr_ind_dist(n, alpha)
-d_cc <- lr_cc_dist(n, alpha)
-d_cc$LR   <- d_cc$LR_cc    
-d_cc$prob <- d_cc$prob_cc
-
-oldpar <- par(mfrow = c(1, 2), mar = c(4, 4, 2, 1)) 
-
-# LR_ind vs χ²(1)
-curve(pchisq(x, df = 1), 0, 20, lty = 2, ylab = "CDF",
-      xlab = "LR_ind statistic", main = "LR_ind")
-lines(stepfun(d_ind$LR, c(0, cumsum(d_ind$prob))), pch = 19)
-legend("bottomright", c("Chi-sq(1)", "Exact"), lty = c(2, 1), bty = "n")
-
-# LR_cc vs χ²(2)
-curve(pchisq(x, df = 2), 0, 30, lty = 2, ylab = "CDF",
-      xlab = "LR_cc statistic", main = "LR_cc")
-lines(stepfun(d_cc$LR, c(0, cumsum(d_cc$prob))), pch = 19)
-legend("bottomright", c("Chi-sq(2)", "Exact"), lty = c(2, 1), bty = "n")
-
-par(oldpar) 
-
-## ----message=FALSE, warning=FALSE---------------------------------------------
-n     <- 250
-alpha <- 0.01
-set.seed(1)
-
-# LR_cc
-p.chi.cc <- replicate(
-  1000,
-  ExactVaRTest::lr_cc_stat(rbinom(n, 1, alpha), alpha) > qchisq(.95, 2)
-)
-p.exact.cc <- replicate(
-  1000,
-  {
-    x <- rbinom(n, 1, alpha)
-    ExactVaRTest::backtest_lr(x, alpha, "cc")$pval < 0.05
-  }
-)
-
-# LR_ind
-p.chi.ind <- replicate(
-  1000,
-  ExactVaRTest::lr_ind_stat(rbinom(n, 1, alpha), alpha) > qchisq(.95, 1)
-)
-p.exact.ind <- replicate(
-  1000,
-  {
-    x <- rbinom(n, 1, alpha)
-    ExactVaRTest::backtest_lr(x, alpha, "ind")$pval < 0.05
-  }
-)
-
-data.frame(
-  Test = c("LR_cc Chi^2", "LR_cc Exact", "LR_ind Chi^2", "LR_ind Exact"),
-  Size = c(mean(p.chi.cc), mean(p.exact.cc), mean(p.chi.ind), mean(p.exact.ind))
-)
-
-## ----message=FALSE, warning=FALSE---------------------------------------------
-library(ggplot2)
-library(dplyr)
-library(tidyr)
-
-alpha <- 0.01
-win   <- 250
-
-local_file <- "inst/extdata/GSPC_close.rds"
-file_path  <- if (file.exists(local_file)) local_file else
-              system.file("extdata", "GSPC_close.rds", package = "ExactVaRTest")
-
-px  <- readRDS(file_path)
-px  <- px[index(px) >= "2012-01-01"]
-
-ret <- diff(log(px))
-
-VaR <- rollapply(
-  ret, win,
-  function(r) quantile(r, alpha, na.rm = TRUE),
-  by.column = FALSE, align = "right"
-)
-
-keep <- complete.cases(ret, VaR)
-r  <- coredata(ret[keep])
-v  <- coredata(VaR[keep])
-exc <- ifelse(r < v, 1L, 0L)
-
-n_seg <- length(exc) - win + 1
-ind_exact <- ind_chi <- cc_exact <- cc_chi <- numeric(n_seg)
-
-for (i in seq_len(n_seg)) {
-  seg <- exc[i:(i + win - 1)]
-  ind_stat <- ExactVaRTest::lr_ind_stat(seg, alpha)
-  cc_stat  <- ExactVaRTest::lr_cc_stat(seg, alpha)
-  ind_exact[i] <- ExactVaRTest::pval_lr_ind(ind_stat, win, alpha)
-  cc_exact[i]  <- ExactVaRTest::pval_lr_cc(cc_stat,  win, alpha)
-  ind_chi[i]   <- pchisq(ind_stat, df = 1, lower.tail = FALSE)
-  cc_chi[i]    <- pchisq(cc_stat,  df = 2, lower.tail = FALSE)
-}
-
-df <- tibble(
-  idx = seq_len(n_seg),
-  ind_exact, ind_chi, cc_exact, cc_chi
-) %>%
-  pivot_longer(cols = -idx,
-               names_to  = c("test", "method"),
-               names_pattern = "(ind|cc)_(.*)",
-               values_to = "pval") %>%
-  mutate(test = ifelse(test == "ind", "LRind", "LRcc"),
-         method = ifelse(method == "exact", "exact", "chi-sq"))
-
-ggplot(df, aes(idx, pval, colour = method)) +
-  geom_step() +
-  geom_hline(yintercept = 0.05, linetype = 2, colour = "red") +
-  facet_wrap(~ test, ncol = 1, scales = "free_x") +
-  scale_colour_manual(values = c("chi-sq" = "red", "exact" = "cyan4")) +
-  labs(x = "window start index", y = "p-value",
-       title = "Rolling 250-day p-values (α = 1%)") +
-  theme_bw()
 
 ## ----example------------------------------------------------------------------
 library(ExactVaRTest)
+set.seed(42)
+x <- rbinom(300, 1, 0.03)
+fit <- backtest_all(x, alpha = 0.05, sig = 0.05)
+print(fit, digits = 7)
 
-n_set      <- c(250, 500, 750, 1000)
-alpha_set  <- c(0.005, 0.01, 0.025, 0.05)
-gamma_set  <- c(0.90, 0.95, 0.99)
+## ----small-ind----------------------------------------------------------------
+backtest_lr(c(0, 1, 0, 1), type = "ind")$pval
 
-q_lr <- function(d, g) d$LR[which(cumsum(d$prob) >= g)[1L]]
+## ----low-level----------------------------------------------------------------
+lr_ind_dist(4L, k = 2L)
+pval_lr_ind(2, n = 4L, k = 2L)
+pval_lr_cc(2, n = 4L, alpha = 0.25, first = 0L)
 
-tbl <- expand.grid(n = n_set,
-                   alpha = alpha_set,
-                   gamma = gamma_set,
-                   KEEP.OUT.ATTRS = FALSE,
-                   stringsAsFactors = FALSE)
+## ----underflow----------------------------------------------------------------
+tiny <- backtest_lr(rep(1L, 200), alpha = 0.01, type = "uc")
+c(p = tiny$pval, log_p = tiny$log_pval)
 
-tbl$crit_ind <- mapply(function(n, a, g)
-  q_lr(lr_ind_dist(n, a, prune_threshold = 1e-15), g),
-  tbl$n, tbl$alpha, tbl$gamma, SIMPLIFY = TRUE)
-
-tbl$crit_cc <- mapply(function(n, a, g) {
-  d <- lr_cc_dist(n, a, prune_threshold = 1e-15)
-  d$LR   <- d$LR_cc      
-  d$prob <- d$prob_cc   
-  q_lr(d, g)
-}, tbl$n, tbl$alpha, tbl$gamma, SIMPLIFY = TRUE)
-
-print(tbl, digits = 6)
-
-## ----message=FALSE, warning=FALSE---------------------------------------------
-library(ExactVaRTest)
-
-set.seed(123)
-
-P            <- 250
-alpha        <- 0.05
-alpha_prime  <- 0.10
-
-inst_flag <- rbinom(P, 1, alpha_prime)
-sys_flag  <- if (sum(inst_flag)) rbinom(sum(inst_flag), 1, alpha) else integer(0)
-
-lr_uc  <- lr_uc_stat(sys_flag,  alpha)
-lr_ind <- lr_ind_stat(sys_flag, alpha)
-
-mix_tail <- function(lr_obs, P, alpha, alpha_prime,
-                     type = c("uc", "ind"), prune = 1e-15) {
-  type <- match.arg(type)
-  w    <- dbinom(0:P, P, alpha_prime)
-
-  tail_prob <- function(k) {
-    if (type == "uc") {
-      if (!k) return(as.numeric(lr_obs <= 0))
-      d <- lr_uc_dist(k, alpha)
-      sum(d$prob[d$LR >= lr_obs])
-    } else {
-      if (k < 2) return(as.numeric(lr_obs <= 0))
-      d <- lr_ind_dist(k, alpha, prune)
-      sum(d$prob[d$LR >= lr_obs])
-    }
-  }
-
-  sum(vapply(0:P, tail_prob, numeric(1)) * w)
+## ----distributions, fig.cap="Conditional distributions of the transition LR statistics. Each step is a probability atom."----
+di <- lr_ind_dist(100L, k = 3L)
+dc <- lr_cc_dist(100L, alpha = 0.025, first = 0L)
+plot_cdf <- function(lr, mass, df, title) {
+  limit <- 12
+  keep <- lr <= limit
+  plot(c(0, lr[keep], limit), c(0, cumsum(mass[keep]), sum(mass[keep])),
+       type = "s", xlim = c(0, limit), ylim = c(0, 1), xlab = "LR statistic",
+       ylab = "Cumulative probability", main = title, col = "#006D77", lwd = 2)
+  curve(pchisq(x, df), add = TRUE, lty = 2, lwd = 2, col = "#7F3B08")
+  legend("bottomright", c("Exact", "Chi-squared"), lty = 1:2, lwd = 2,
+         col = c("#006D77", "#7F3B08"), bty = "n", cex = 0.8)
 }
+op <- par(mfrow = c(1, 2), mar = c(4, 4, 2.2, 0.8))
+plot_cdf(di$LR, di$prob, 1, "IND given K = 3")
+plot_cdf(dc$LR_cc, dc$prob_cc, 2, "CC given first hit = 0")
+par(op)
 
-p_uc  <- mix_tail(lr_uc,  P, alpha, alpha_prime, "uc")
-p_ind <- mix_tail(lr_ind, P, alpha, alpha_prime, "ind")
-
-data.frame(
-  test = c("UC", "IND"),
-  stat = c(lr_uc, lr_ind),
-  p    = c(p_uc, p_ind)
+## ----size---------------------------------------------------------------------
+n <- 10L
+alpha <- 0.05
+paths <- as.matrix(expand.grid(rep(list(0:1), n)))
+rejection_rate <- function(paths, type, weight, df) {
+  decisions <- apply(paths, 1, function(x) {
+    z <- backtest_lr(x, alpha, type, sig = 0.05)
+    c(exact = z$reject, asymptotic = z$stat > qchisq(0.95, df))
+  })
+  as.vector(decisions %*% weight)
+}
+ind_paths <- paths[rowSums(paths) == 4, , drop = FALSE]
+cc_paths <- paths[paths[, 1] == 0, , drop = FALSE]
+h <- rowSums(cc_paths[, -1, drop = FALSE])
+size <- rbind(
+  rejection_rate(ind_paths, "ind", rep(1 / choose(n, 4), nrow(ind_paths)), 1),
+  rejection_rate(cc_paths, "cc", alpha^h * (1 - alpha)^(n - 1L - h), 2)
 )
+dimnames(size) <- list(c("IND given K = 4", "CC given first hit = 0"),
+                       c("Exact", "Asymptotic"))
+knitr::kable(size, digits = 4)
 
-## ----session-info, echo=FALSE-------------------------------------------------
-sessionInfo()
+## ----critical-values----------------------------------------------------------
+critical <- read.csv(system.file("extdata", "critical-values.csv",
+                                 package = "ExactVaRTest", mustWork = TRUE))
+knitr::kable(critical, digits = c(0, 3, 0, 2, 4, 4, 4),
+             col.names = c("n", "Model rate", "IND K", "Test level", "IND",
+                           "CC, first 0", "CC, first 1"))
+
+## ----sp500, message=FALSE-----------------------------------------------------
+library(xts)
+prices <- readRDS(system.file("extdata", "GSPC_close.rds",
+                              package = "ExactVaRTest", mustWork = TRUE))
+returns <- diff(log(as.numeric(prices)))
+dates <- as.Date(index(prices))[-1L]
+lookback <- 250L
+alpha <- 0.01
+target <- seq.int(lookback + 1L, length(returns))
+threshold <- vapply(target, function(t) {
+  history <- returns[seq.int(t - lookback, t - 1L)]
+  quantile(history, alpha, type = 7, names = FALSE)
+}, numeric(1))
+hit <- as.integer(returns[target] < threshold)
+test_dates <- dates[target]
+stopifnot(all(dates[target - 1L] < test_dates))
+data.frame(first_date = min(test_dates), last_date = max(test_dates),
+           forecasts = length(hit), exceptions = sum(hit))
+
+## ----sp500-tests--------------------------------------------------------------
+sp <- backtest_all(hit, alpha)
+print(sp, digits = 7)
+
+## ----rolling------------------------------------------------------------------
+width <- 250L
+ends <- seq.int(width, length(hit))
+window_hits <- function(end) hit[seq.int(end - width + 1L, end)]
+key <- vapply(ends, function(end) {
+  x <- window_hits(end)
+  cells <- tabulate(1L + 2L * x[-width] + x[-1L], nbins = 4L)
+  paste(c(x[1L], sum(x), cells), collapse = "/")
+}, character(1))
+representatives <- which(!duplicated(key))
+evaluate_window <- function(end) {
+  z <- backtest_all(window_hits(end), alpha)
+  c(ind_exact = z$ind$pval, ind_chi = pchisq(z$ind$stat, 1, lower.tail = FALSE),
+    cc_exact = z$cc$pval, cc_chi = pchisq(z$cc$stat, 2, lower.tail = FALSE))
+}
+results <- vapply(ends[representatives], evaluate_window, numeric(4))
+rolling <- t(results[, match(key, key[representatives]), drop = FALSE])
+window_dates <- test_dates[ends]
+
+## ----rolling-plot, fig.height=5, fig.cap="Rolling p-values by the last trading day of each 250-forecast window. The dotted line marks 5%."----
+plot_rolling <- function(exact, asymptotic, title) {
+  plot(window_dates, exact, type = "s", ylim = c(0, 1), col = "#006D77",
+       lwd = 1.6, xlab = "", ylab = "p-value", main = title)
+  lines(window_dates, asymptotic, type = "s", col = "#7F3B08", lty = 2)
+  abline(h = 0.05, col = "grey35", lty = 3)
+}
+op <- par(no.readonly = TRUE)
+layout(matrix(1:3, ncol = 1), heights = c(1, 1, 0.13))
+par(mar = c(2.5, 4, 2, 0.8))
+plot_rolling(rolling[, "ind_exact"], rolling[, "ind_chi"], "Independence")
+plot_rolling(rolling[, "cc_exact"], rolling[, "cc_chi"], "Conditional coverage")
+par(mar = c(0, 0, 0, 0))
+plot.new()
+legend("center", c("Exact", "Chi-squared", "5% level"),
+       col = c("#006D77", "#7F3B08", "grey35"), lty = 1:3,
+       bty = "n", horiz = TRUE, cex = 0.85)
+par(op)
 

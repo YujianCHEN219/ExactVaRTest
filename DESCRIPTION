@@ -1,6 +1,6 @@
 Package: ExactVaRTest
 Title: Exact Finite-Sample Value-at-Risk Back-Testing
-Version: 0.1.3
+Version: 0.1.3.9000
 Language: en-US
 Authors@R:
     person("Yujian", "Chen",
@@ -24,13 +24,7 @@ Imports:
 LinkingTo:
     Rcpp
 Suggests:
-    bench,
-    dplyr,
-    tidyr,
-    purrr,
-    ggplot2,
     xts,
-    quantmod,
     knitr,
     rmarkdown,
     testthat (>= 3.1.7)

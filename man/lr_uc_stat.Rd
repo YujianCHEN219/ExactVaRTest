@@ -25,3 +25,12 @@ all adjacent transitions, conditional on the initial observation.
 \description{
 Kupiec and Christoffersen likelihood-ratio statistics
 }
+\details{
+If \eqn{K} is the total number of hits, the coverage component
+of CC uses \eqn{K-I_1} hits in \eqn{n-1} successor positions.
+Standalone UC uses \eqn{K} hits in all \eqn{n} observations.
+With one observation, both transition statistics are zero.
+}
+\seealso{
+\code{\link[=backtest_lr]{backtest_lr()}}
+}

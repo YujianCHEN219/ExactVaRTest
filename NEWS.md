@@ -1,3 +1,12 @@
+# ExactVaRTest development version
+
+* The independence test (IND) uses Christoffersen's transition statistic and conditions on the observed number of exceptions. Its finite-sample p-value is valid under an IID Bernoulli null with an unknown common rate.
+* Conditional coverage (CC) uses the likelihood of the n − 1 transitions given the first hit. Its coverage component uses the subsequent n − 1 observations. The CC reference distribution fixes the observed first hit. Standalone Kupiec UC continues to use all n observations.
+* Both sample backtest functions include all tied likelihood ratios in the right tail and compare the exact probability to the supplied significance level using a strict inequality. Results include `log_pval` and calibration status. This fixes previous discrepancies between individual and combined tests.
+* When migrating from 0.1.3, supply `k = sum(x)` to the low-level IND distribution and p-value functions and `first = x[1L]` to the CC functions. The sample backtests derive both values from `x`. A numeric cutoff passed to a low-level p-value function is interpreted literally.
+* Exact path counts replace probability pruning. The default `prune_threshold` is zero. Positive legacy values issue a warning and use the full distribution. The package now uses `gmp` and `Rmpfr` and requires R 3.6.0 or later.
+* Updated the conditional critical values and rolling backtests. Each S&P 500 forecast now uses the preceding 250 returns. The documentation focuses on VaR backtesting.
+
 # ExactVaRTest 0.1.3
 
 * Documentation-only changes to address CRAN review:

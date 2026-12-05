@@ -1,494 +1,247 @@
 ---
-title: "ExactVaRTest-intro"
-output: rmarkdown::html_vignette
+title: "Exact finite-sample VaR backtesting"
+output:
+  rmarkdown::html_vignette:
+    math_method: mathml
+    toc: true
 vignette: >
-  %\VignetteIndexEntry{ExactVaRTest-intro}
+  %\VignetteIndexEntry{Exact finite-sample VaR backtesting}
   %\VignetteEngine{knitr::rmarkdown}
   %\VignetteEncoding{UTF-8}
 ---
 
-```{r, include = FALSE}
-NOT_CRAN <- identical(Sys.getenv("NOT_CRAN"), "true")
-
-knitr::opts_chunk$set(
-  collapse = TRUE,
-  comment  = "#>",
-  eval     = NOT_CRAN,
-  echo     = TRUE
-)
-```
-
-```{r setup}
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", error = FALSE,
+                      fig.width = 7, fig.height = 3.5, fig.align = "center")
 library(ExactVaRTest)
 ```
 
-# Algorithm
+# From exceptions to a test
 
-## Test statistic
-
-Let \(\{X_t\}_{t=1}^n\) be the \(0/1\) hit sequence.  
-Under the null \(H_0 : X_t \stackrel{\text{i.i.d.}}{\sim} \mathrm{Bernoulli}(\alpha)\),  
-define the cell counts  
-
-\[
-T_{00}=\sum_{t=2}^{n}\! \mathbf 1\{X_{t-1}=0,\;X_t=0\},\qquad
-T_{01},\;T_{10},\;T_{11}\hspace{2pt}\text{analogously},\qquad
-T_0=T_{00}+T_{10},\;T_1=T_{01}+T_{11}.
-\]
-
-The likelihood-ratio statistic for independence is  
-
-\[
-\mathrm{LR}_{\text{ind}}
-      = -2\!\left[
-          T_0\log(1-\hat p)+T_1\log\hat p
-          \;-\;
-          T_{00}\log(1-\pi_{01})-T_{01}\log\pi_{01}
-          \;-\;
-          T_{10}\log(1-\pi_{11})-T_{11}\log\pi_{11}
-        \right],
-\]
-
-where \(\displaystyle
-\hat p = \frac{T_1}{n-1},\qquad
-\pi_{01} = \frac{T_{01}}{T_{00}+T_{01}},\qquad
-\pi_{11} = \frac{T_{11}}{T_{10}+T_{11}}.
-\)
-
-**Note.**  
-All logarithms are evaluated with the safe function  
-
-\[
-\operatorname{safe\_log}(x)=\log\bigl(\max\{x,10^{-15}\}\bigr),
-\]
-
-which prevents floating-point underflow when \(x\) is extremely small.
-
----
-
-## State representation
-
-At time \(k\;(1\le k\le n)\) we compress every partial path into the state  
-
-\[
-s = \bigl(\,\ell,\;c_{00},c_{10},c_{01},c_{11}\bigr),\qquad
-\ell\in\{0,1\},
-\]
-
-where \(\ell\) is the last hit and \(c_{xy}\) are the running counts of  
-\((X_{t-1}=x,\;X_t=y)\) up to time \(k\).  
-The forward probability attached to \(s\) is the summed mass of *all* paths that
-lead to this state.
-
----
-
-## One-step recursion
-
-With transition probabilities  
-
-\[
-P(X_k=0\mid H_0)=1-\alpha,\qquad
-P(X_k=1\mid H_0)=\alpha,
-\]
-
-each state produces two offspring:
-
-\[
-\begin{aligned}
-\textbf{0-step}:&\;
-(\ell,c_{00},c_{10},c_{01},c_{11};\,p)
-\;\longrightarrow\;
-(0,c_{00}\!+\!\mathbf1_{\{\ell=0\}},c_{10}\!+\!\mathbf1_{\{\ell=1\}},
-  c_{01},c_{11};\,p(1-\alpha)),\\[6pt]
-\textbf{1-step}:&\;
-(\ell,c_{00},c_{10},c_{01},c_{11};\,p)
-\;\longrightarrow\;
-(1,c_{00},c_{10},
-  c_{01}\!+\!\mathbf1_{\{\ell=0\}},c_{11}\!+\!\mathbf1_{\{\ell=1\}};\,p\alpha).
-\end{aligned}
-\]
-
-If multiple paths arrive at the **same** offspring state, their probabilities
-are summed (*state aggregation*).
-
----
-
-## Pruning
-
-States with probability mass below a fixed threshold
-\(\tau\;(=10^{-15}\text{ by default})\) are discarded at each step:
-
-\[
-\text{keep } s \iff p_s \ge \tau.
-\]
-
-Empirically this leaves the exact distribution unchanged while reducing the
-state space by several orders of magnitude.
-
----
-
-## Conditional-coverage statistic \(\mathrm{LR}_{\text{cc}}\)
-
-Christoffersen’s conditional-coverage test adds an unconditional-coverage term  
-
-\[
-\mathrm{LR}_{\text{uc}}
-  = -2\!\Bigl[
-        c_1\log\alpha + (n-c_1)\log(1-\alpha)
-        -c_1\log\hat\alpha - (n-c_1)\log(1-\hat\alpha)
-    \Bigr],
-\qquad
-\hat\alpha=\frac{c_1}{n},
-\]
-
-to the independence part, so that  
-
-\[
-\mathrm{LR}_{\text{cc}}
-  = \mathrm{LR}_{\text{uc}} + \mathrm{LR}_{\text{ind}}.
-\]
-
-To adapt the algorithm, we augment each state with the running total of
-exceptions \(c_1=\sum_{t=1}^{k} X_t\):
-
-\[
-s = (\ell,\,c_1,\,c_{00},c_{10},c_{01},c_{11}).
-\]
-
-A 1-step transition increments \(c_1\); a 0-step leaves it unchanged.
-All other mechanics (expansion, aggregation, pruning) are identical to the
-independence algorithm.  
-At termination we compute \(\mathrm{LR}_{\text{uc}}\) and
-\(\mathrm{LR}_{\text{ind}}\) for every state, sum them to obtain
-\(\mathrm{LR}_{\text{cc}}\), and aggregate identical values as before.
-
-# Performance
-
-The table below benchmarks how long the package needs to produce the exact finite-sample distribution for a range of \(n\) and \(\alpha\).
-
-```{r, message=FALSE, warning=FALSE}
-library(bench)
-library(dplyr)
-library(tidyr)
-library(purrr)
-library(knitr)
-
-n_vec     <- c(50, 100, 250, 500, 750, 1000)
-alpha_vec <- c(0.01, 0.025, 0.05)
-
-grid <- expand.grid(n = n_vec, alpha = alpha_vec, KEEP.OUT.ATTRS = FALSE)
-
-bench_one <- function(n, alpha, fun) {
-  bm <- bench::mark(
-    fun(n = n, alpha = alpha),
-    iterations = 3,
-    check = FALSE
-  )
-  tibble(
-    n        = n,
-    alpha    = alpha,
-    median_s = as.numeric(bm$median)
-  )
-}
-
-timings_ind <- pmap_dfr(grid, bench_one, fun = lr_ind_dist)
-
-timings_cc  <- pmap_dfr(grid, bench_one, fun = lr_cc_dist)
-
-fmt_wide <- function(df) {
-  df %>%
-    mutate(alpha = sprintf("alpha = %.3f", alpha)) %>%
-    pivot_wider(names_from = alpha, values_from = median_s) %>%
-    arrange(n)
-}
-
-table_ind <- fmt_wide(timings_ind)
-table_cc  <- fmt_wide(timings_cc)
-
-kable(
-  table_ind,
-  digits = 3,
-  col.names = c("n", "α = 0.010", "α = 0.025", "α = 0.050"),
-  caption   = "Median run-time (seconds) for lr_ind_dist()"
-)
-
-kable(
-  table_cc,
-  digits = 3,
-  col.names = c("n", "α = 0.010", "α = 0.025", "α = 0.050"),
-  caption   = "Median run-time (seconds) for lr_cc_dist()"
-)
-```
-
-Here it measures the end-to-end cost of a single `backtest_lr()` call on a synthetic 0/1 series.
-
-```{r, message=FALSE, warning=FALSE}
-library(xts)
-
-alpha  <- 0.01
-window <- 250
-
-local_file <- "inst/extdata/GSPC_close.rds"
-file_path  <- if (file.exists(local_file)) local_file else
-              system.file("extdata", "GSPC_close.rds", package = "ExactVaRTest")
-
-px  <- readRDS(file_path)
-ret <- diff(log(px), lag = 1)
-
-VaR <- rollapply(
-  ret, window,
-  function(r) quantile(r, alpha, na.rm = TRUE),
-  by.column = FALSE, align = "right"
-)
-
-keep <- complete.cases(ret, VaR)
-ret  <- ret[keep]
-VaR  <- coredata(VaR[keep])
-
-x <- ifelse(coredata(ret) < VaR, 1L, 0L)
-
-cat("Series length :", length(x), "\n")
-cat("Exception rate:", mean(x), "\n\n")
-
-bench_res <- bench::mark(
-  LR_ind = backtest_lr(x, alpha, "ind"),
-  LR_cc  = backtest_lr(x, alpha, "cc"),
-  iterations = 10,
-  check      = FALSE
-)
-
-suppressWarnings(
-  print(bench_res[, c("expression", "median")])
-)
-
-res_ind <- backtest_lr(x, alpha, "ind")
-res_cc  <- backtest_lr(x, alpha, "cc")
-
-cat("\n--- Independence test ---\n")
-print(res_ind)
-
-cat("\n--- Conditional-coverage test ---\n")
-print(res_cc)
-```
-
-# Distribution comparison 
-
-The following figure shows the exact finite-sample CDF with the usual \(\chi^2\) approximation for \(n\) = 250, \(\alpha\) = 1%.
-
-```{r, message=FALSE, warning=FALSE}
-n      <- 250
-alpha  <- 0.01
-
-d_ind <- lr_ind_dist(n, alpha)
-d_cc <- lr_cc_dist(n, alpha)
-d_cc$LR   <- d_cc$LR_cc    
-d_cc$prob <- d_cc$prob_cc
-
-oldpar <- par(mfrow = c(1, 2), mar = c(4, 4, 2, 1)) 
-
-# LR_ind vs χ²(1)
-curve(pchisq(x, df = 1), 0, 20, lty = 2, ylab = "CDF",
-      xlab = "LR_ind statistic", main = "LR_ind")
-lines(stepfun(d_ind$LR, c(0, cumsum(d_ind$prob))), pch = 19)
-legend("bottomright", c("Chi-sq(1)", "Exact"), lty = c(2, 1), bty = "n")
-
-# LR_cc vs χ²(2)
-curve(pchisq(x, df = 2), 0, 30, lty = 2, ylab = "CDF",
-      xlab = "LR_cc statistic", main = "LR_cc")
-lines(stepfun(d_cc$LR, c(0, cumsum(d_cc$prob))), pch = 19)
-legend("bottomright", c("Chi-sq(2)", "Exact"), lty = c(2, 1), bty = "n")
-
-par(oldpar) 
-```
-
-# Size distortion
-
-A quick Monte-Carlo shows how often each method rejects under the null when \(n\) = 250 and \(\alpha\) = 1%.
-
-```{r, message=FALSE, warning=FALSE}
-n     <- 250
-alpha <- 0.01
-set.seed(1)
-
-# LR_cc
-p.chi.cc <- replicate(
-  1000,
-  ExactVaRTest::lr_cc_stat(rbinom(n, 1, alpha), alpha) > qchisq(.95, 2)
-)
-p.exact.cc <- replicate(
-  1000,
-  {
-    x <- rbinom(n, 1, alpha)
-    ExactVaRTest::backtest_lr(x, alpha, "cc")$pval < 0.05
-  }
-)
-
-# LR_ind
-p.chi.ind <- replicate(
-  1000,
-  ExactVaRTest::lr_ind_stat(rbinom(n, 1, alpha), alpha) > qchisq(.95, 1)
-)
-p.exact.ind <- replicate(
-  1000,
-  {
-    x <- rbinom(n, 1, alpha)
-    ExactVaRTest::backtest_lr(x, alpha, "ind")$pval < 0.05
-  }
-)
-
-data.frame(
-  Test = c("LR_cc Chi^2", "LR_cc Exact", "LR_ind Chi^2", "LR_ind Exact"),
-  Size = c(mean(p.chi.cc), mean(p.exact.cc), mean(p.chi.ind), mean(p.exact.ind))
-)
-```
-
-# Rolling back-test on real data
-
-We plot 250-day rolling p-values (\(\alpha\) = 1%) for LRind and LRcc.
-
-```{r, message=FALSE, warning=FALSE}
-library(ggplot2)
-library(dplyr)
-library(tidyr)
-
-alpha <- 0.01
-win   <- 250
-
-local_file <- "inst/extdata/GSPC_close.rds"
-file_path  <- if (file.exists(local_file)) local_file else
-              system.file("extdata", "GSPC_close.rds", package = "ExactVaRTest")
-
-px  <- readRDS(file_path)
-px  <- px[index(px) >= "2012-01-01"]
-
-ret <- diff(log(px))
-
-VaR <- rollapply(
-  ret, win,
-  function(r) quantile(r, alpha, na.rm = TRUE),
-  by.column = FALSE, align = "right"
-)
-
-keep <- complete.cases(ret, VaR)
-r  <- coredata(ret[keep])
-v  <- coredata(VaR[keep])
-exc <- ifelse(r < v, 1L, 0L)
-
-n_seg <- length(exc) - win + 1
-ind_exact <- ind_chi <- cc_exact <- cc_chi <- numeric(n_seg)
-
-for (i in seq_len(n_seg)) {
-  seg <- exc[i:(i + win - 1)]
-  ind_stat <- ExactVaRTest::lr_ind_stat(seg, alpha)
-  cc_stat  <- ExactVaRTest::lr_cc_stat(seg, alpha)
-  ind_exact[i] <- ExactVaRTest::pval_lr_ind(ind_stat, win, alpha)
-  cc_exact[i]  <- ExactVaRTest::pval_lr_cc(cc_stat,  win, alpha)
-  ind_chi[i]   <- pchisq(ind_stat, df = 1, lower.tail = FALSE)
-  cc_chi[i]    <- pchisq(cc_stat,  df = 2, lower.tail = FALSE)
-}
-
-df <- tibble(
-  idx = seq_len(n_seg),
-  ind_exact, ind_chi, cc_exact, cc_chi
-) %>%
-  pivot_longer(cols = -idx,
-               names_to  = c("test", "method"),
-               names_pattern = "(ind|cc)_(.*)",
-               values_to = "pval") %>%
-  mutate(test = ifelse(test == "ind", "LRind", "LRcc"),
-         method = ifelse(method == "exact", "exact", "chi-sq"))
-
-ggplot(df, aes(idx, pval, colour = method)) +
-  geom_step() +
-  geom_hline(yintercept = 0.05, linetype = 2, colour = "red") +
-  facet_wrap(~ test, ncol = 1, scales = "free_x") +
-  scale_colour_manual(values = c("chi-sq" = "red", "exact" = "cyan4")) +
-  labs(x = "window start index", y = "p-value",
-       title = "Rolling 250-day p-values (α = 1%)") +
-  theme_bw()
-```
-
-# Finite-sample Critical Values Table
+Record one hit $I_t=1$ whenever the realized loss exceeds its one-step-ahead VaR forecast, and $I_t=0$ otherwise. For lower-tail return forecasts a hit occurs when the return is below the forecast quantile. The order of the hits matters for independence (IND) and conditional coverage (CC). Unconditional coverage (UC) uses the total $K=\sum_{t=1}^n I_t$.
 
 ```{r example}
 library(ExactVaRTest)
-
-n_set      <- c(250, 500, 750, 1000)
-alpha_set  <- c(0.005, 0.01, 0.025, 0.05)
-gamma_set  <- c(0.90, 0.95, 0.99)
-
-q_lr <- function(d, g) d$LR[which(cumsum(d$prob) >= g)[1L]]
-
-tbl <- expand.grid(n = n_set,
-                   alpha = alpha_set,
-                   gamma = gamma_set,
-                   KEEP.OUT.ATTRS = FALSE,
-                   stringsAsFactors = FALSE)
-
-tbl$crit_ind <- mapply(function(n, a, g)
-  q_lr(lr_ind_dist(n, a, prune_threshold = 1e-15), g),
-  tbl$n, tbl$alpha, tbl$gamma, SIMPLIFY = TRUE)
-
-tbl$crit_cc <- mapply(function(n, a, g) {
-  d <- lr_cc_dist(n, a, prune_threshold = 1e-15)
-  d$LR   <- d$LR_cc      
-  d$prob <- d$prob_cc   
-  q_lr(d, g)
-}, tbl$n, tbl$alpha, tbl$gamma, SIMPLIFY = TRUE)
-
-print(tbl, digits = 6)
+set.seed(42)
+x <- rbinom(300, 1, 0.03)
+fit <- backtest_all(x, alpha = 0.05, sig = 0.05)
+print(fit, digits = 7)
 ```
 
-# Backtesting CoVaR with random P′∼ Binomial(P, α′)
+Here `alpha` is the model's target exception rate and `sig` is the test level. UC and CC reject at 5%. IND conditions on the seven observed hits, and their arrangement gives little evidence of first-order dependence. Each result includes its own right-tail probability and decision.
 
-\( p = \sum_{k=0}^{P} \Pr\!\bigl(P' = k\bigr)\,\Pr\!\bigl(LR_{\text{uc/ind}} \ge \text{obs}\mid P' = k\bigr) \)
+# Likelihoods and finite-sample calibration
 
+Write $B(m,h;p)=p^h(1-p)^{m-h}$ for the likelihood of an ordered sequence with $h$ hits in $m$ trials. Its maximized value is $M(m,h)=B(m,h;h/m)$ for $m>0$. Take $M(0,0)=1$ and $0^0=1$, including for unused rows in a transition table. Define the coverage statistic as
+$$
+U(m,h)=2\log\{M(m,h)/B(m,h;\alpha)\}.
+$$
 
-```{r, message=FALSE, warning=FALSE}
-library(ExactVaRTest)
+Let $n_{ij}$ count transitions from $i$ to $j$ across the $m=n-1$ adjacent pairs. The number of hits in the successor positions is $h=n_{01}+n_{11}=K-I_1$. With a separate fitted hit rate after each preceding state, the maximized likelihood is
+$$
+L_M=M(n_{00}+n_{01},n_{01})\,M(n_{10}+n_{11},n_{11}).
+$$
 
-set.seed(123)
+| Test | Observed statistic | Outcomes used to calibrate it |
+|---|---|---|
+| UC | $U(n,K)$ | Under IID Bernoulli$(\alpha)$ sampling, $K$ follows a binomial law with $n$ trials. |
+| IND | $2\log\{L_M/M(m,h)\}$ | Under IID Bernoulli sampling with a common, unknown hit rate, all $\binom nK$ sequences with this $K$ are equally probable. The first hit can vary across permutations. |
+| CC | $2\log\{L_M/B(m,h;\alpha)\}$ | Fix the observed $I_1$. Each possible suffix with $h$ hits has probability $B(m,h;\alpha)$. Both the number and order of suffix hits may vary. |
 
-P            <- 250
-alpha        <- 0.05
-alpha_prime  <- 0.10
+The conditional likelihood in Christoffersen (1998) gives $LR_{cc}=U(n-1,K-I_1)+LR_{ind}$. The transition from $I_1$ to $I_2$ enters both transition statistics. The standalone Kupiec (1995) statistic uses all $n$ observations. For $n=1$, UC uses the single Bernoulli outcome and both transition tests return LR 0 and p-value 1. The papers provide the LR statistics. The package uses the finite-sample reference laws above in place of asymptotic calibration.
 
-inst_flag <- rbinom(P, 1, alpha_prime)
-sys_flag  <- if (sum(inst_flag)) rbinom(sum(inst_flag), 1, alpha) else integer(0)
+## How paths contribute to the right tail
 
-lr_uc  <- lr_uc_stat(sys_flag,  alpha)
-lr_ind <- lr_ind_stat(sys_flag, alpha)
+For given endpoints and hit count $K$, let $r$ be the number of runs of ones and $z$ the number of runs of zeros. The endpoints give $z=r+1-I_1-I_n$. Distributing $K$ hits among the $r$ positive run lengths and $n-K$ misses among the $z$ positive run lengths gives
+$$
+N= C(K,r)\, C(n-K,z),\qquad C(v,j)=\binom{v-1}{j-1}\quad(1\leq j\leq v).
+$$
+The empty composition has $C(0,0)=1$, and impossible compositions have count zero. The package uses these integer multiplicities to weight each transition table. IND weights a table by its share of the permutations. CC multiplies its multiplicity by the probability of one corresponding suffix.
 
-mix_tail <- function(lr_obs, P, alpha, alpha_prime,
-                     type = c("uc", "ind"), prune = 1e-15) {
-  type <- match.arg(type)
-  w    <- dbinom(0:P, P, alpha_prime)
+The sample tests sum the mass of all outcomes with $LR\ge LR_{\rm obs}$. Comparisons too close to resolve with a numerical error bound are settled using the underlying rational likelihood ratios. The decision uses the exact mass and the strict rule $p<\mathrm{sig}$. At an attainable level equal to the exact p-value the decision is to retain the null. For example, two of the six arrangements of two hits in four positions attain the maximum IND statistic.
 
-  tail_prob <- function(k) {
-    if (type == "uc") {
-      if (!k) return(as.numeric(lr_obs <= 0))
-      d <- lr_uc_dist(k, alpha)
-      sum(d$prob[d$LR >= lr_obs])
-    } else {
-      if (k < 2) return(as.numeric(lr_obs <= 0))
-      d <- lr_ind_dist(k, alpha, prune)
-      sum(d$prob[d$LR >= lr_obs])
-    }
-  }
+```{r small-ind}
+backtest_lr(c(0, 1, 0, 1), type = "ind")$pval
+```
 
-  sum(vapply(0:P, tail_prob, numeric(1)) * w)
+# Distributions, cutoffs and migration from 0.1.3
+
+The low-level IND functions require the named argument `k`. The CC functions require the named argument `first`. Changing `alpha` leaves the conditional IND law for a given $n,K$ unchanged. The high-level backtests read both conditioning values directly from the hit sequence.
+
+```{r low-level}
+lr_ind_dist(4L, k = 2L)
+pval_lr_ind(2, n = 4L, k = 2L)
+pval_lr_cc(2, n = 4L, alpha = 0.25, first = 0L)
+```
+
+A literal cutoff of 2 asks for $P(LR\ge 2)$. Even rounding an observed LR to an R double can move it across a probability atom. Use `backtest_lr(x, ...)` for the tail at an observed sample. Its `reject` field uses the supplied binary value of `sig`. The package also interprets the model rate as its supplied binary numeric value.
+
+`lr_uc_dist()` returns one entry per hit count, in count order. IND and CC aggregate equal likelihood ratios and order their support by LR. The `LR_uc` and `prob_uc` fields of `lr_cc_dist()` summarize the standalone, full-sample UC law in LR order. They are the same for either initial hit.
+
+All exact paths retain the full probability mass. Supplying a positive legacy `prune_threshold` produces a warning and performs the complete calculation. Each exported probability is rounded to a double. As a result, summing an exported vector in floating-point arithmetic can differ slightly from one and can depend on the order of addition. For a very small tail, read the natural logarithm from `log_pval`, or use `log.p = TRUE` with a literal cutoff. Distributions also supply log masses. If calibration fails, the affected sample test issues a warning and returns `status = "unavailable"` with a diagnostic and missing p-value and decision.
+
+```{r underflow}
+tiny <- backtest_lr(rep(1L, 200), alpha = 0.01, type = "uc")
+c(p = tiny$pval, log_p = tiny$log_pval)
+```
+
+## Exact and asymptotic distributions
+
+The panels show the exact conditional CDF and the usual chi-squared approximation. For IND the conditioning value is three hits in 100 observations. For CC the first hit is 0 and the model rate is 2.5%.
+
+```{r distributions, fig.cap="Conditional distributions of the transition LR statistics. Each step is a probability atom."}
+di <- lr_ind_dist(100L, k = 3L)
+dc <- lr_cc_dist(100L, alpha = 0.025, first = 0L)
+plot_cdf <- function(lr, mass, df, title) {
+  limit <- 12
+  keep <- lr <= limit
+  plot(c(0, lr[keep], limit), c(0, cumsum(mass[keep]), sum(mass[keep])),
+       type = "s", xlim = c(0, limit), ylim = c(0, 1), xlab = "LR statistic",
+       ylab = "Cumulative probability", main = title, col = "#006D77", lwd = 2)
+  curve(pchisq(x, df), add = TRUE, lty = 2, lwd = 2, col = "#7F3B08")
+  legend("bottomright", c("Exact", "Chi-squared"), lty = 1:2, lwd = 2,
+         col = c("#006D77", "#7F3B08"), bty = "n", cex = 0.8)
 }
+op <- par(mfrow = c(1, 2), mar = c(4, 4, 2.2, 0.8))
+plot_cdf(di$LR, di$prob, 1, "IND given K = 3")
+plot_cdf(dc$LR_cc, dc$prob_cc, 2, "CC given first hit = 0")
+par(op)
+```
 
-p_uc  <- mix_tail(lr_uc,  P, alpha, alpha_prime, "uc")
-p_ind <- mix_tail(lr_ind, P, alpha, alpha_prime, "ind")
+## Rejection probability at a 5% level
 
-data.frame(
-  test = c("UC", "IND"),
-  stat = c(lr_uc, lr_ind),
-  p    = c(p_uc, p_ind)
+For ten observations we can check test size by enumerating every eligible path. The code uses the decision returned by the sample backtest. The asymptotic comparison uses the 95th percentile of the corresponding chi-squared law on the same paths.
+
+```{r size}
+n <- 10L
+alpha <- 0.05
+paths <- as.matrix(expand.grid(rep(list(0:1), n)))
+rejection_rate <- function(paths, type, weight, df) {
+  decisions <- apply(paths, 1, function(x) {
+    z <- backtest_lr(x, alpha, type, sig = 0.05)
+    c(exact = z$reject, asymptotic = z$stat > qchisq(0.95, df))
+  })
+  as.vector(decisions %*% weight)
+}
+ind_paths <- paths[rowSums(paths) == 4, , drop = FALSE]
+cc_paths <- paths[paths[, 1] == 0, , drop = FALSE]
+h <- rowSums(cc_paths[, -1, drop = FALSE])
+size <- rbind(
+  rejection_rate(ind_paths, "ind", rep(1 / choose(n, 4), nrow(ind_paths)), 1),
+  rejection_rate(cc_paths, "cc", alpha^h * (1 - alpha)^(n - 1L - h), 2)
 )
+dimnames(size) <- list(c("IND given K = 4", "CC given first hit = 0"),
+                       c("Exact", "Asymptotic"))
+knitr::kable(size, digits = 4)
 ```
 
-```{r session-info, echo=FALSE}
-sessionInfo()
+Among paths with four hits, exact IND rejects 3.33% of orderings and the chi-squared approximation rejects 12.86%. Given an initial zero and a 5% model hit rate, exact CC rejects with probability 4.68% and the approximation with probability 1.01%. The attainable rejection probabilities are discrete in both examples.
+
+## Finite-sample critical values
+
+Let $c$ be the largest attainable LR whose inclusive tail is at least the significance level. Then the sample test rejects for $LR>c$. The table reports $c$ rounded to four decimal places. For an actual decision, use the sample backtest at full precision.
+
+For each $n,\alpha$ pair the table selects one illustrative IND stratum $K=\lfloor n\alpha+0.5\rfloor$. Use the actual observed $K$ for a sample. The CC columns correspond to the two possible initial hits. The developer script `tools/build-critical-values.R` brackets each critical LR with the package's literal-tail functions until both ends round to the same value. It checks that every comparison used in the table puts the returned probability strictly on one side of the level. This lets the installed tutorial display all 48 rows without constructing large distributions at build time.
+
+```{r critical-values}
+critical <- read.csv(system.file("extdata", "critical-values.csv",
+                                 package = "ExactVaRTest", mustWork = TRUE))
+knitr::kable(critical, digits = c(0, 3, 0, 2, 4, 4, 4),
+             col.names = c("n", "Model rate", "IND K", "Test level", "IND",
+                           "CC, first 0", "CC, first 1"))
 ```
+
+# S&P 500 one-step-ahead forecasts
+
+The bundled closing prices run from January 2015 to July 2025. For each trading day $t$, estimate the 1% lower quantile of the **preceding 250 log returns**, from $t-250$ through $t-1$. Compare the realized return on day $t$ with that forecast, using a strict lower-tail exception and R's type-7 sample quantile. The forecast date labels the day on which the return is realized.
+
+```{r sp500, message=FALSE}
+library(xts)
+prices <- readRDS(system.file("extdata", "GSPC_close.rds",
+                              package = "ExactVaRTest", mustWork = TRUE))
+returns <- diff(log(as.numeric(prices)))
+dates <- as.Date(index(prices))[-1L]
+lookback <- 250L
+alpha <- 0.01
+target <- seq.int(lookback + 1L, length(returns))
+threshold <- vapply(target, function(t) {
+  history <- returns[seq.int(t - lookback, t - 1L)]
+  quantile(history, alpha, type = 7, names = FALSE)
+}, numeric(1))
+hit <- as.integer(returns[target] < threshold)
+test_dates <- dates[target]
+stopifnot(all(dates[target - 1L] < test_dates))
+data.frame(first_date = min(test_dates), last_date = max(test_dates),
+           forecasts = length(hit), exceptions = sum(hit))
+```
+
+```{r sp500-tests}
+sp <- backtest_all(hit, alpha)
+print(sp, digits = 7)
+```
+
+The sample has 42 exceptions compared with 23.97 expected under the UC null. IND still rejects after conditioning on those 42 exceptions, giving evidence of first-order serial dependence. All three tests reject at the 5% level.
+
+## Rolling 250-day backtests
+
+Each plotted point ends on the date shown and uses the most recent 250 forecast outcomes, including that date. These overlapping windows share observations. They provide a time series of diagnostics for the forecast rule.
+
+For a fixed window length and model rate, the observed first hit, total hits and four transition counts determine both sample tests. Windows with the same counts and first hit can reuse the result of one call on their original observations.
+
+```{r rolling}
+width <- 250L
+ends <- seq.int(width, length(hit))
+window_hits <- function(end) hit[seq.int(end - width + 1L, end)]
+key <- vapply(ends, function(end) {
+  x <- window_hits(end)
+  cells <- tabulate(1L + 2L * x[-width] + x[-1L], nbins = 4L)
+  paste(c(x[1L], sum(x), cells), collapse = "/")
+}, character(1))
+representatives <- which(!duplicated(key))
+evaluate_window <- function(end) {
+  z <- backtest_all(window_hits(end), alpha)
+  c(ind_exact = z$ind$pval, ind_chi = pchisq(z$ind$stat, 1, lower.tail = FALSE),
+    cc_exact = z$cc$pval, cc_chi = pchisq(z$cc$stat, 2, lower.tail = FALSE))
+}
+results <- vapply(ends[representatives], evaluate_window, numeric(4))
+rolling <- t(results[, match(key, key[representatives]), drop = FALSE])
+window_dates <- test_dates[ends]
+```
+
+```{r rolling-plot, fig.height=5, fig.cap="Rolling p-values by the last trading day of each 250-forecast window. The dotted line marks 5%."}
+plot_rolling <- function(exact, asymptotic, title) {
+  plot(window_dates, exact, type = "s", ylim = c(0, 1), col = "#006D77",
+       lwd = 1.6, xlab = "", ylab = "p-value", main = title)
+  lines(window_dates, asymptotic, type = "s", col = "#7F3B08", lty = 2)
+  abline(h = 0.05, col = "grey35", lty = 3)
+}
+op <- par(no.readonly = TRUE)
+layout(matrix(1:3, ncol = 1), heights = c(1, 1, 0.13))
+par(mar = c(2.5, 4, 2, 0.8))
+plot_rolling(rolling[, "ind_exact"], rolling[, "ind_chi"], "Independence")
+plot_rolling(rolling[, "cc_exact"], rolling[, "cc_chi"], "Conditional coverage")
+par(mar = c(0, 0, 0, 0))
+plot.new()
+legend("center", c("Exact", "Chi-squared", "5% level"),
+       col = c("#006D77", "#7F3B08", "grey35"), lty = 1:3,
+       bty = "n", horiz = TRUE, cex = 0.85)
+par(op)
+```
+
+# Computation time and memory
+
+A sample backtest sums the relevant tail. A full distribution also stores the support and individual masses. These measurements used the default enumerator on macOS arm64 with R 4.6.1 and model rate 5%. Each row summarizes three fresh R processes. Time is the median function-call time. Memory is the highest peak resident size of the whole process, including R and its dependencies.
+
+| Call | Sample or conditioning values | Seconds | Peak MiB |
+|---|---|---:|---:|
+| `backtest_all()` | $n=300$, $K=7$, $I_1=0$ | 0.124 | 93 |
+| `lr_cc_dist()` | $n=300$, $I_1=0$ | 5.501 | 1,564 |
+| `backtest_all()` | $n=1500$, $K=750$, $I_1=0$ | 5.626 | 337 |
+| `lr_ind_dist()` | $n=1500$, $K=750$ | 3.421 | 181 |
+
+Runtime and memory depend on the requested output, sample characteristics, model rate and platform. The package enumerates transition tables in C++ or R. Both paths use the same integer and multiple-precision arithmetic.
+
+# References
+
+- Kupiec, P. H. (1995). Techniques for verifying the accuracy of risk measurement models. *The Journal of Derivatives*, 3(2), 73–84. [Article](https://doi.org/10.3905/jod.1995.407942)
+- Christoffersen, P. F. (1998). Evaluating interval forecasts. *International Economic Review*, 39(4), 841–862. [Article](https://doi.org/10.2307/2527341)

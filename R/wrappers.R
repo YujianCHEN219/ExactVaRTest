@@ -13,14 +13,23 @@
 #' @param ... Unused. Supply conditioning and engine arguments by name.
 #' @param k Observed total number of hits, required for IND.
 #' @param first Observed first hit, required for CC.
-#' @param engine Transition-table enumerator: automatic selection, compiled
-#'   C++, or R. Both enumerators share the same exact arithmetic.
+#' @param engine Transition-table enumerator. Choose automatic selection,
+#'   compiled C++, or R. Both enumerators share the same exact arithmetic.
 #' @return UC and IND return LR, prob and log_prob. CC returns these fields
 #'   suffixed with _cc and _uc. A positive mass below the double range can
 #'   be recovered on the log scale. Distinct LR values can display identically
 #'   after rounding. lr_uc_dist() preserves hit-count order. The conditional
 #' distribution functions return atoms aggregated and ordered by LR,
 #' including the standalone UC law returned in the CC result.
+#' @details Use `k = sum(x)` for the IND law and `first = x[1L]` for
+#'   the CC law of an observed binary sample. Both distributions include
+#'   all reachable outcomes. A sum of exported double-precision masses can
+#'   differ slightly from one through rounding. The sample backtests sum the
+#'   exact right-tail mass before converting it for display.
+#'
+#'   Constructing a full CC distribution can use substantially more memory
+#'   than testing one sample. See the package vignette for measured examples.
+#' @seealso [backtest_lr()], [pval_lr_uc()]
 #' @examples
 #' lr_uc_dist(8, 0.05)
 #' lr_ind_dist(8, k = 2)
@@ -70,6 +79,11 @@ observed_stat <- function(x, alpha, type) {
 #' @inheritParams lr_uc_dist
 #' @return Numeric LR statistic. UC uses the whole sample. IND and CC use
 #'   all adjacent transitions, conditional on the initial observation.
+#' @details If \eqn{K} is the total number of hits, the coverage component
+#'   of CC uses \eqn{K-I_1} hits in \eqn{n-1} successor positions.
+#'   Standalone UC uses \eqn{K} hits in all \eqn{n} observations.
+#'   With one observation, both transition statistics are zero.
+#' @seealso [backtest_lr()]
 #' @export
 lr_uc_stat <- function(x, alpha = 0.05) observed_stat(x, alpha, "uc")
 
@@ -103,7 +117,12 @@ literal_tail <- function(type, lr_obs, n, alpha, k, first, log.p, engine) {
 #'   Use backtest_lr() on the observations for an exact observation-based tail.
 #' @param log.p Logical. Return the natural logarithm of the probability.
 #' @return Probability of an LR at least as large as the supplied cutoff, or
-#'   its natural logarithm if requested.
+#'   its natural logarithm if requested. A cutoff above all possible LR
+#'   values gives probability zero and log probability `-Inf`.
+#' @seealso [backtest_lr()], [lr_uc_dist()]
+#' @examples
+#' pval_lr_ind(2, n = 4, k = 2)
+#' pval_lr_cc(2, n = 4, alpha = 0.25, first = 0)
 #' @export
 pval_lr_uc <- function(lr_obs, n, alpha = 0.05, log.p = FALSE) {
   literal_tail("uc", lr_obs, n, alpha, NULL, NULL, log.p, "auto")
@@ -138,7 +157,13 @@ pval_lr_cc <- function(lr_obs, n, alpha = 0.05, prune_threshold = 0, ..., first 
 #'   ExactVaRBacktestAll with a result for each test and shared sample metadata.
 #'   A calibration failure warns and gives the affected test status
 #'   `unavailable`, a diagnostic message, and missing probability and decision.
-#'   Successful calibrations have status `ok`.
+#'   Successful calibrations have status `ok`. The two sample backtest
+#'   functions give the same result for a given test.
+#' @details The exact tail includes outcomes tied with the observed likelihood
+#'   ratio. IND conditions on the full-sample hit count and CC conditions on
+#'   the observed first hit. Use `reject` for the decision near a significance
+#'   boundary and `log_pval` for positive probabilities below the double range.
+#' @seealso [lr_uc_dist()], [lr_uc_stat()], [pval_lr_uc()]
 #' @examples
 #' x <- c(0, 1, 0, 1)
 #' backtest_lr(x, type = "ind")

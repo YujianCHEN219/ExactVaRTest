@@ -1,47 +1,36 @@
 ---
-output: github_document
+output:
+  github_document:
+    html_preview: false
 ---
 
 <!-- README.md is generated from README.Rmd. Please edit that file -->
 
-```{r, include = FALSE}
-knitr::opts_chunk$set(
-  collapse = TRUE,
-  comment = "#>",
-  fig.path = "man/figures/README-",
-  out.width = "100%"
-)
+```{r, include=FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+render_output <- knitr::knit_hooks$get("output")
+knitr::knit_hooks$set(output = function(x, options) {
+  render_output(gsub("[ \t]+(?=\n|$)", "", x, perl = TRUE), options)
+})
 ```
 
 # ExactVaRTest
 
-Fast exact finite-sample back-testing for Value-at-Risk (VaR) models in R.
+**ExactVaRTest** backtests a sequence of one-step-ahead Value-at-Risk forecasts. Supply the hits in time order, with 1 for an exception and 0 otherwise. `alpha` is the model's exception probability. `sig` is the level at which you test it.
 
-<!-- badges: start --><!-- badges: end -->
-
-**ExactVaRTest** provides fast dynamic-programming algorithms in C++/Rcpp (with pure R fallbacks) for the exact finite-sample distributions and p-values of Christoffersen (1998) independence (IND) and conditional-coverage (CC) VaR backtests. For completeness, it also provides the exact unconditional-coverage (UC) test following Kupiec (1995) via a closed-form binomial enumeration.  
-
-In particular, it corrects the severe size distortions from which the usual asymptotic \(\chi^2\) approximation suffers in small samples and under extreme coverage rates.
-
-* `backtest_lr()` returns the LR statistic, its exact p‑value, and a reject / fail‑to‑reject decision for one chosen test type (UC, IND, or CC).  
-
-* `backtest_all()` runs the UC, IND, and CC tests jointly and returns summaries for all three statistics.
+| Test | What is tested | Exact reference distribution |
+|---|---|---|
+| Unconditional coverage (UC) | Does the hit count agree with the model rate? | Kupiec's LR on all observations, with the hit count distributed as binomial under IID Bernoulli sampling at rate `alpha`. |
+| Independence (IND) | Does the next hit depend on the previous hit? | Christoffersen's first-order transition LR, calibrated over all orderings with the observed total number of hits. The common IID hit rate can be unknown. |
+| Conditional coverage (CC) | Do the transitions agree with independent hits at the model rate? | Christoffersen's conditional LR on all adjacent transitions. The observed first hit is fixed, and subsequent hits follow the IID Bernoulli model at rate `alpha`. |
 
 ## Installation
 
-### CRAN
+Published releases are available from [CRAN](https://CRAN.R-project.org/package=ExactVaRTest). The examples below use the development interface introduced after 0.1.3. To install this source checkout with its tutorial, run the following command from the package directory.
 
 ```r
-install.packages("ExactVaRTest")
-```
-CRAN page: (https://CRAN.R-project.org/package=ExactVaRTest)
-DOI: 10.32614/CRAN.package.ExactVaRTest
-
-### GitHub (development)
-
-```r
-# install.packages("pak")
-pak::pak("YujianCHEN219/ExactVaRTest")
+# install.packages("remotes")
+remotes::install_local(".", build_vignettes = TRUE, dependencies = TRUE)
 ```
 
 ## Example
@@ -50,38 +39,38 @@ pak::pak("YujianCHEN219/ExactVaRTest")
 library(ExactVaRTest)
 
 set.seed(42)
-x <- rbinom(300, 1, 0.03)          # synthetic 0/1 exception series
-
-bt <- backtest_lr(x, alpha = 0.05, type = "cc")  # exact LR_cc back-test
-print(bt)
+x <- rbinom(300, 1, 0.03)
+result <- backtest_all(x, alpha = 0.05, sig = 0.05)
+print(result, digits = 7)
 ```
 
-## Main features
+There are seven exceptions, the first observation is 0, and none of the seven exceptions is followed by another. At the 5% level, UC and CC reject the model. IND finds little evidence of first-order dependence given these seven exceptions. For a single test, use `backtest_lr(x, alpha = 0.05, type = "cc")`.
 
-* Exact finite‑sample distributions and p‑values for LR\_ind and LR\_cc at any sample size *n*; for *n* ≤ 2000 the computation finishes in milliseconds to a few seconds.  
+## Working with exact probabilities
 
-* C++ implementation via `Rcpp`, with automatic fallback to a pure‑R reference engine.  
+The sample backtests include every outcome tied with the observed likelihood ratio in the right tail. They reject when the exact tail probability is **strictly below** `sig`. The returned `reject` field retains that decision even if the displayed p-value rounds to the significance level. `log_pval` gives the natural logarithm when a small positive p-value underflows in ordinary output.
 
-* Minimal dependencies (`Rcpp`, `stats`); works on macOS, Linux, and Windows.
+Use `lr_ind_dist(n, k = ...)` to request the distribution for a specified number of hits, and `lr_cc_dist(n, alpha, first = ...)` for a specified initial hit. The corresponding `pval_lr_*` functions take a **literal numeric LR cutoff**. Passing a rounded observed statistic can move the cutoff across a probability atom. Use the original hit sequence in `backtest_lr()` or `backtest_all()` for an observed sample.
 
-## Extensions
+The full CC distribution can use substantially more memory than a sample backtest. On one macOS arm64 run with 300 observations, the highest process memory across three trials was about 93 MiB for `backtest_all()` on a seven-hit sample and 1,564 MiB for `lr_cc_dist()` with the first hit fixed at 0. Both used `alpha = 0.05`. The tutorial gives the likelihoods, conditional critical values and a rolling S&P 500 example.
 
-Freely extends to *CoVaR backtesting*: pass the institution’s hit sequence on system‑VaR‑breach days into `backtest_lr()` for exact UC/IND p‑values; for short windows or extreme tails, one option is to treat the systemic‑breach count as random and apply the mixture‑tail test to maintain correct size. (see vignettes and [Francq & Zakoïan 2025]).
+```r
+vignette("ExactVaRTest-intro", package = "ExactVaRTest")
+```
 
-## Suggested readings 
+## References
 
-1. Christoffersen, P. F. (1998). *Evaluating interval forecasts.* International economic review, 841-862.
+- Kupiec, P. H. (1995). Techniques for verifying the accuracy of risk measurement models. *The Journal of Derivatives*, 3(2), 73–84. [Article](https://doi.org/10.3905/jod.1995.407942)
+- Christoffersen, P. F. (1998). Evaluating interval forecasts. *International Economic Review*, 39(4), 841–862. [Article](https://doi.org/10.2307/2527341)
 
-2. Mehta, C. R., Patel, N. R., & Gray, R. (1985). *Computing an exact confidence interval for the common odds ratio in several 2× 2 contingency tables.* Journal of the American Statistical Association, 80(392), 969-973.
-
-3. Francq, C., & Zakoïan, J. M. (2025). Inference on dynamic systemic risk measures. Journal of Econometrics, 247, 105936.
+Related reading on exact inference for contingency tables includes Mehta, Patel and Gray (1985), *Computing an exact confidence interval for the common odds ratio in several 2 × 2 contingency tables*, Journal of the American Statistical Association, 80(392), 969–973.
 
 ## Acknowledgements
 
 I greatly appreciate Christian Francq, Christophe Hurlin, and Jean-Michel Zakoïan's guidance and support.
 
-In particular, Christian Francq generously shared the initial idea; without his help, this package would not exist.
+In particular, Christian Francq generously shared the initial idea. Without his help, this package would not exist.
 
 ## License
 
-This package is free and open source, licensed under GPL.
+GPL version 3 or later.

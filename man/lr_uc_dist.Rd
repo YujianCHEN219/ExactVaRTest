@@ -39,8 +39,8 @@ All exact computations retain the full probability mass.}
 
 \item{k}{Observed total number of hits, required for IND.}
 
-\item{engine}{Transition-table enumerator: automatic selection, compiled
-C++, or R. Both enumerators share the same exact arithmetic.}
+\item{engine}{Transition-table enumerator. Choose automatic selection,
+compiled C++, or R. Both enumerators share the same exact arithmetic.}
 
 \item{first}{Observed first hit, required for CC.}
 }
@@ -59,8 +59,21 @@ Bernoulli sampling with unknown common rate. CC uses the transition
 likelihood and conditions on the observed first hit under the model rate.
 Its UC fields always contain the separate, full-sample binomial distribution.
 }
+\details{
+Use \code{k = sum(x)} for the IND law and \code{first = x[1L]} for
+the CC law of an observed binary sample. Both distributions include
+all reachable outcomes. A sum of exported double-precision masses can
+differ slightly from one through rounding. The sample backtests sum the
+exact right-tail mass before converting it for display.
+
+Constructing a full CC distribution can use substantially more memory
+than testing one sample. See the package vignette for measured examples.
+}
 \examples{
 lr_uc_dist(8, 0.05)
 lr_ind_dist(8, k = 2)
 lr_cc_dist(8, 0.05, first = 0)
+}
+\seealso{
+\code{\link[=backtest_lr]{backtest_lr()}}, \code{\link[=pval_lr_uc]{pval_lr_uc()}}
 }

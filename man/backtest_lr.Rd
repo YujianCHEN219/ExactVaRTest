@@ -35,13 +35,23 @@ reject, type, alpha, sig, n, k and first. backtest_all() returns an
 ExactVaRBacktestAll with a result for each test and shared sample metadata.
 A calibration failure warns and gives the affected test status
 \code{unavailable}, a diagnostic message, and missing probability and decision.
-Successful calibrations have status \code{ok}.
+Successful calibrations have status \code{ok}. The two sample backtest
+functions give the same result for a given test.
 }
 \description{
 Exact finite-sample VaR backtests
+}
+\details{
+The exact tail includes outcomes tied with the observed likelihood
+ratio. IND conditions on the full-sample hit count and CC conditions on
+the observed first hit. Use \code{reject} for the decision near a significance
+boundary and \code{log_pval} for positive probabilities below the double range.
 }
 \examples{
 x <- c(0, 1, 0, 1)
 backtest_lr(x, type = "ind")
 backtest_all(x, alpha = 0.25)
+}
+\seealso{
+\code{\link[=lr_uc_dist]{lr_uc_dist()}}, \code{\link[=lr_uc_stat]{lr_uc_stat()}}, \code{\link[=pval_lr_uc]{pval_lr_uc()}}
 }
