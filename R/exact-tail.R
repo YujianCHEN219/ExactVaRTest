@@ -19,7 +19,7 @@ tail_mass <- function(type, ctx, k, first, target, threshold, engine) {
   if (type == "ind") {
     tab <- run_tables(n, k, 0:1, engine)
     keep <- select_tail(type, ctx, m, tab[, 2L] + tab[, 4L], tab, target, threshold)
-    count <- if (any(keep)) sum(path_counts(tab[keep, , drop = FALSE], n)) else 0L
+    count <- if (any(keep)) sum(path_counts(tab[keep, , drop = FALSE], n, engine)) else 0L
     return(gmp::as.bigq(count, gmp::chooseZ(n, k)))
   }
   # The fitted Markov model contains the common-rate model. Therefore all
@@ -36,7 +36,7 @@ tail_mass <- function(type, ctx, k, first, target, threshold, engine) {
     suffix <- tab[, 5L] - first
     keep <- select_tail(type, ctx, m, suffix, tab, target, threshold)
     if (any(keep)) {
-      paths <- path_counts(tab[keep, , drop = FALSE], n)
+      paths <- path_counts(tab[keep, , drop = FALSE], n, engine)
       groups <- split(seq_along(paths), suffix[keep])
       totals <- lapply(groups, function(i) sum(paths[i]))
       counts[as.integer(names(groups)) + 1L] <- do.call(c, unname(totals))

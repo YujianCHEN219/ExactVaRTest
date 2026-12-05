@@ -52,6 +52,8 @@ The conditional likelihood in Christoffersen (1998) gives $LR_{cc}=U(n-1,K-I_1)+
 
 ## How paths contribute to the right tail
 
+The prefix dynamic program appends one observation at a time and counts paths by their first and last observations, total hits, and number of one-runs. Larger grids use a factored recursion for the positive lengths of the zero-runs and one-runs. Both methods retain exact integer counts.
+
 For given endpoints and hit count $K$, let $r$ be the number of runs of ones and $z$ the number of runs of zeros. The endpoints give $z=r+1-I_1-I_n$. Distributing $K$ hits among the $r$ positive run lengths and $n-K$ misses among the $z$ positive run lengths gives
 $$
 N= C(K,r)\, C(n-K,z),\qquad C(v,j)=\binom{v-1}{j-1}\quad(1\leq j\leq v).
@@ -230,7 +232,7 @@ par(op)
 
 # Computation time and memory
 
-A sample backtest sums the relevant tail. A full distribution also stores the support and individual masses. These measurements used the default enumerator on macOS arm64 with R 4.6.1 and model rate 5%. Each row summarizes three fresh R processes. Time is the median function-call time. Memory is the highest peak resident size of the whole process, including R and its dependencies.
+A sample backtest sums the relevant tail. A full distribution also stores the support and individual masses. These archived version 0.2.0 measurements used the run-count enumerator on macOS arm64 with R 4.6.1 and model rate 5%. Each row summarizes three fresh R processes. Time is the median function-call time. Memory is the highest peak resident size of the whole process, including R and its dependencies.
 
 | Call | Sample or conditioning values | Seconds | Peak MiB |
 |---|---|---:|---:|

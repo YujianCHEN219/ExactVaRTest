@@ -73,7 +73,7 @@ print(bt)
 - Backtests on a single VaR exception series typically run in seconds or
   less.
 
-- C++ enumeration of transition tables via `Rcpp`, with an automatic R
+- Exact dynamic programming for path counts, with C++ via `Rcpp` and an R
   fallback.
 
 - Uses `Rcpp`, `gmp`, and `Rmpfr` and works on macOS, Linux, and

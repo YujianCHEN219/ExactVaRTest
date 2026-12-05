@@ -23,9 +23,25 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// prefix_counts_cpp
+Rcpp::CharacterVector prefix_counts_cpp(int n, int first, Rcpp::IntegerVector k, Rcpp::IntegerVector runs, Rcpp::IntegerVector last);
+RcppExport SEXP _ExactVaRTest_prefix_counts_cpp(SEXP nSEXP, SEXP firstSEXP, SEXP kSEXP, SEXP runsSEXP, SEXP lastSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< int >::type n(nSEXP);
+    Rcpp::traits::input_parameter< int >::type first(firstSEXP);
+    Rcpp::traits::input_parameter< Rcpp::IntegerVector >::type k(kSEXP);
+    Rcpp::traits::input_parameter< Rcpp::IntegerVector >::type runs(runsSEXP);
+    Rcpp::traits::input_parameter< Rcpp::IntegerVector >::type last(lastSEXP);
+    rcpp_result_gen = Rcpp::wrap(prefix_counts_cpp(n, first, k, runs, last));
+    return rcpp_result_gen;
+END_RCPP
+}
 
 static const R_CallMethodDef CallEntries[] = {
     {"_ExactVaRTest_run_tables_cpp", (DL_FUNC) &_ExactVaRTest_run_tables_cpp, 3},
+    {"_ExactVaRTest_prefix_counts_cpp", (DL_FUNC) &_ExactVaRTest_prefix_counts_cpp, 5},
     {NULL, NULL, 0}
 };
 

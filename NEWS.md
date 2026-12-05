@@ -1,3 +1,7 @@
+# ExactVaRTest (development version)
+
+* Count ordered paths by exact dynamic programming for IND and CC. A prefix recursion handles small state grids and a factored run-length recursion handles larger grids.
+
 # ExactVaRTest 0.2.0
 
 * The independence test (IND) uses Christoffersen's transition statistic and conditions on the observed number of exceptions. Its finite-sample p-value is valid under an IID Bernoulli null with an unknown common rate.

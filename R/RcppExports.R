@@ -5,3 +5,7 @@ run_tables_cpp <- function(n, hits, starts) {
     .Call(`_ExactVaRTest_run_tables_cpp`, n, hits, starts)
 }
 
+prefix_counts_cpp <- function(n, first, k, runs, last) {
+    .Call(`_ExactVaRTest_prefix_counts_cpp`, n, first, k, runs, last)
+}
+

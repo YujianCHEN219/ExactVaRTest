@@ -72,13 +72,3 @@ run_tables <- function(n, hits, starts, engine) {
     stop("No reachable transition tables were returned for a nonempty sample space.")
   tab
 }
-
-compositions <- function(v, runs) {
-  # The empty composition has multiplicity one.
-  gmp::chooseZ(pmax(0L, v - 1L), pmax(0L, runs - 1L))
-}
-
-path_counts <- function(tab, n) {
-  k <- tab[, 5L]
-  compositions(k, tab[, 6L]) * compositions(n - k, tab[, 7L])
-}

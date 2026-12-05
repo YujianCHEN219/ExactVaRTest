@@ -88,7 +88,7 @@ exact_distribution <- function(type, n, alpha, k = NULL, first = NULL, engine = 
     tab <- if (type == "ind") run_tables(n, k, 0:1, engine) else
       run_tables(n, first + 0:m, first, engine)
     h <- tab[, 2L] + tab[, 4L]
-    paths <- path_counts(tab, n)
+    paths <- path_counts(tab, n, engine)
   }
   scores <- support_scores(type, ctx, m, h, tab)
   if (type == "ind") {
