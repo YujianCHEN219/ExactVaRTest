@@ -6,17 +6,13 @@
 Fast exact finite-sample backtesting for Value-at-Risk (VaR) models in
 R.
 
-<!-- badges: start -->
-
-<!-- badges: end -->
-
-**ExactVaRTest** computes exact finite-sample distributions and p-values
-for Christoffersen’s (1998) independence (IND) and conditional coverage
-(CC) tests. The IND p-value is conditional on the observed number of
-exceptions, and the CC p-value is conditional on whether the first
-observation is an exception. The package also provides Kupiec’s (1995)
-unconditional coverage (UC) test using the binomial distribution for the
-full sample.
+**ExactVaRTest** uses forward dynamic programming to compute exact
+finite-sample distributions and p-values for Christoffersen’s (1998)
+independence (IND) and conditional coverage (CC) VaR backtests. The IND
+test conditions on the observed number of exceptions, and the CC test
+conditions on whether the first observation is an exception. The package
+also provides Kupiec’s (1995) unconditional coverage (UC) test using the
+binomial distribution for the full sample.
 
 These exact p-values are particularly useful in small samples or at very
 low exception rates, where the usual asymptotic $\chi^2$ approximation
@@ -36,8 +32,8 @@ can lead to size distortions.
 install.packages("ExactVaRTest")
 ```
 
-CRAN page: (<https://CRAN.R-project.org/package=ExactVaRTest>) DOI:
-10.32614/CRAN.package.ExactVaRTest
+[CRAN package page](https://CRAN.R-project.org/package=ExactVaRTest) ·
+[Package DOI](https://doi.org/10.32614/CRAN.package.ExactVaRTest)
 
 ### GitHub (development)
 
@@ -47,8 +43,6 @@ pak::pak("YujianCHEN219/ExactVaRTest")
 ```
 
 ## Example
-
-This example uses ExactVaRTest 0.2.0.
 
 ``` r
 library(ExactVaRTest)
@@ -70,36 +64,36 @@ print(bt)
 
 ## Main features
 
-- Backtests on a single VaR exception series typically run in seconds or
-  less.
-
-- Exact forward dynamic programming for path counts, with C++ via `Rcpp` and an R
-  fallback.
-
-- Uses `Rcpp`, `gmp`, and `Rmpfr` and works on macOS, Linux, and
-  Windows.
+- Backtests on a single series with few VaR exceptions typically run in
+  seconds or less.
+- Exact right-tail p-values include outcomes tied with the observed test
+  statistic.
+- The forward algorithm runs in C++ via `Rcpp`, with an automatic R
+  fallback. The package uses `gmp` for exact integer and rational
+  arithmetic and `Rmpfr` for high-precision calculations.
 
 ## Suggested readings
 
 1.  Christoffersen, P. F. (1998). *Evaluating interval forecasts.*
-    International economic review, 841-862.
+    International Economic Review, 39(4), 841–862.
 
 2.  Kupiec, P. H. (1995). *Techniques for verifying the accuracy of risk
     measurement models.* The Journal of Derivatives, 3(2), 73–84.
 
 3.  Mehta, C. R., Patel, N. R., & Gray, R. (1985). *Computing an exact
-    confidence interval for the common odds ratio in several 2× 2
+    confidence interval for the common odds ratio in several 2 × 2
     contingency tables.* Journal of the American Statistical
-    Association, 80(392), 969-973.
+    Association, 80(392), 969–973.
 
 ## Acknowledgements
 
 I greatly appreciate Christian Francq, Christophe Hurlin, and
 Jean-Michel Zakoïan’s guidance and support.
 
-In particular, Christian Francq generously shared the initial idea;
-without his help, this package would not exist.
+In particular, Christian Francq generously shared the initial idea.
+Without his help, this package would not exist.
 
 ## License
 
-This package is free and open source, licensed under GPL.
+This package is licensed under the GNU General Public License, version 3
+or later.

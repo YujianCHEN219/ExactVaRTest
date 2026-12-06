@@ -1,7 +1,7 @@
 #' Exact finite-sample VaR backtesting
 #'
-#' Run counts enumerate the ordered binary paths for the conditional IND and
-#' CC laws. Standalone UC uses the full-sample binomial law.
+#' Forward dynamic programming counts ordered binary paths for the conditional
+#' IND and CC laws. Standalone UC uses the full-sample binomial law.
 #' @details Start with [backtest_all()] for an ordered exception series.
 #'   Under the IND null, all orders of the observed hits are equally likely.
 #'   Under the CC null, the observed first hit is fixed and the successors

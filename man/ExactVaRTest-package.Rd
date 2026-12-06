@@ -6,8 +6,8 @@
 \alias{ExactVaRTest-package}
 \title{Exact finite-sample VaR backtesting}
 \description{
-Run counts enumerate the ordered binary paths for the conditional IND and
-CC laws. Standalone UC uses the full-sample binomial law.
+Forward dynamic programming counts ordered binary paths for the conditional
+IND and CC laws. Standalone UC uses the full-sample binomial law.
 }
 \details{
 Start with \code{\link[=backtest_all]{backtest_all()}} for an ordered exception series.
