@@ -1,3 +1,18 @@
+# Rmpfr's exponent limits belong to the calling thread. Widen only a
+# restrictive bound, and restore it on every exit, including an error.
+with_working_range <- function(code) {
+  previous <- Rmpfr::.mpfr_erange()
+  standard <- c(Emin = -1073741823L, Emax = 1073741823L)
+  change <- c(previous[[1L]] > standard[[1L]], previous[[2L]] < standard[[2L]])
+  if (any(change)) {
+    kinds <- names(standard)[change]
+    on.exit(Rmpfr::.mpfr_erange_set(kinds, previous[change]))
+    if (!all(Rmpfr::.mpfr_erange_set(kinds, standard[change])))
+      stop("Could not establish the working MPFR exponent range.")
+  }
+  force(code)
+}
+
 # The floating screen only discards comparisons whose sign is certain.
 # x log x and both null logs are rounded from 128-bit MPFR values. Each
 # magnitude in a score is bounded by n*(1+log(n)+|log(a)|+|log(1-a)|).
@@ -116,6 +131,40 @@ wide_lr <- function(ratio, bits = 128L) {
   2L * out
 }
 
+# For log(x) away from one, the normalized logarithms have total
+# magnitude at most 3*abs(log(x)) when x >= 2 or x <= 1/2. For
+# log1p(x) and log1p(-x) below, the relative condition number is <= 2.
+# The mantissa truncation, nearest rounding, division and log operations
+# in fraction_log are covered by 64 units of relative roundoff, including
+# the final enclosure arithmetic. Compare rounded endpoints and refine
+# only unresolved entries. A nonzero log of a rational cannot equal a
+# binary rounding midpoint; exact zeros are handled directly.
+rounded_logs <- function(n, evaluate) {
+  active <- seq_len(n)
+  out <- numeric(n)
+  bits <- 128L
+  while (length(active)) {
+    value <- evaluate(active, bits)
+    tol <- Rmpfr::mpfr(2L, bits)^(6L - bits)
+    a <- as.numeric(value * (1L - tol))
+    b <- as.numeric(value * (1L + tol))
+    out[active] <- a
+    active <- active[a != b]
+    if (length(active)) bits <- more_precision(bits)
+  }
+  out
+}
+
+more_precision <- function(bits) {
+  if (bits > .Machine$integer.max %/% 2L)
+    stop("Required precision exceeds the MPFR interface.")
+  2L * bits
+}
+
+rounded_lr <- function(ratio) {
+  rounded_logs(length(ratio), function(i, bits) wide_lr(ratio[i], bits))
+}
+
 # A positive logarithm of a rational cannot equal a positive binary
 # rational. Increase precision until the rounded interval excludes cutoff.
 # Mantissa truncation, conversion and division each cost at most one unit
@@ -130,9 +179,7 @@ at_literal <- function(ratio, cutoff) {
     delta <- score - cutoff
     bound <- abs(score) * Rmpfr::mpfr(2L, bits)^(4L - bits)
     if (all(abs(delta) > bound)) return(as.logical(delta > 0))
-    if (bits > .Machine$integer.max %/% 2L)
-      stop("Required comparison precision exceeds the MPFR interface.")
-    bits <- 2L * bits
+    bits <- more_precision(bits)
   }
 }
 
@@ -171,11 +218,21 @@ prob_fraction <- function(num, den) {
 
 # A distribution shares one denominator across all atoms.
 log_probabilities <- function(num, den) {
-  out <- as.numeric(fraction_log(num, den, 128L))
-  near <- which(2L * num > den)
+  out <- numeric(length(num))
+  out[num == 0L] <- -Inf
+  den_at <- function(i) if (length(den) == 1L) den else den[i]
+  far <- which(num > 0L & 2L * num <= den)
+  if (length(far)) {
+    out[far] <- rounded_logs(length(far), function(i, bits) {
+      j <- far[i]
+      fraction_log(num[j], den_at(j), bits)
+    })
+  }
+  near <- which(2L * num > den & num < den)
   if (length(near)) {
-    out[near] <- as.numeric(fraction_log(den - num[near], den, 128L, -1L))
-    out[num == den] <- 0
+    deficit <- den_at(near) - num[near]
+    out[near] <- rounded_logs(length(near), function(i, bits)
+      fraction_log(deficit[i], den_at(near[i]), bits, -1L))
   }
   out
 }

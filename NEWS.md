@@ -1,5 +1,6 @@
 # ExactVaRTest 0.3.0
 
+* Backtests temporarily widen restrictive MPFR exponent limits and restore the caller's settings. LR statistics and log probabilities use adaptive precision when rounding to double precision is ambiguous.
 * The independence and conditional coverage tests count ordered paths by forward dynamic programming in C++ or R. At each observation, the algorithm extends reachable paths and combines states using exact integer counts.
 * For conditional coverage, likelihood bounds identify whole groups of paths inside or outside the right tail. A one-dimensional recursion counts groups included in full. These optimizations preserve the exact tail probability.
 * The conditioning rules, inclusion of ties, rejection rule and public interfaces introduced or retained in 0.2.0 continue to apply.

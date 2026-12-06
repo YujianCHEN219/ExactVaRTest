@@ -29,11 +29,15 @@ support_scores <- function(type, ctx, m, h, tab) {
   j <- Rmpfr::mpfr(seq_len(ctx$n), 128L)
   xx <- c(Rmpfr::mpfr(0L, 128L), j * log(j))
   a <- Rmpfr::mpfr(ctx$a, 128L)
-  out <- as.numeric(log_scores(type, xx, log(a), log1p(-a), m, h, tab))
-  small <- which(out <= ctx$error)
-  if (length(small)) {
-    ratio <- exact_ratio(type, ctx, m, h[small], tab[small, , drop = FALSE])
-    out[small] <- as.numeric(wide_lr(ratio))
+  score <- log_scores(type, xx, log(a), log1p(-a), m, h, tab)
+  # The same operation count and magnitude bound as the binary64 screen,
+  # scaled from 53 to 128 bits with an extra factor of two for rounding.
+  radius <- ctx$error * 2^-74
+  out <- as.numeric(score - radius)
+  unresolved <- which(out != as.numeric(score + radius))
+  if (length(unresolved)) {
+    ratio <- exact_ratio(type, ctx, m, h[unresolved], tab[unresolved, , drop = FALSE])
+    out[unresolved] <- rounded_lr(ratio)
   }
   out
 }
