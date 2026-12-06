@@ -93,7 +93,7 @@ jobs:
           archive <- "ExactVaRTest_0.3.0.tar.gz"
           sha <- digest::digest(file = archive, algo = "sha256")
           stopifnot(identical(sha, substr(readLines("SHA256SUMS"), 1, 64)),
-                    identical(sha, "9dee7c659f5c12111e035c90422be58dc5818c8b5d866da238066ba77ae84131"))
+                    identical(sha, "8767c459dc88e4d877240d86b7e99d334da3c0475c730fea64dae210592bd2c8"))
           cat(sha, "\n")
           print(Sys.which(c("pdflatex", "makeindex", "texi2dvi", "texify")))
           print(getOption("texi2dvi"))
@@ -120,7 +120,7 @@ jobs:
           counts <- colSums(results[c("passed", "failed", "error", "warning", "skipped")])
           writeLines(paste(names(counts), counts), "preflight-input/assertions.txt")
           print(counts)
-          stopifnot(counts[["passed"]] == 522L, all(counts[-1L] == 0L))
+          stopifnot(counts[["passed"]] == 556L, all(counts[-1L] == 0L))
           lines <- capture.output(source(".github/workflows/verify-exponent-range.R"))
           writeLines(lines, "preflight-input/exponent-range.txt")
           cat(lines, sep = "\n")
