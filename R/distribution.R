@@ -62,15 +62,7 @@ group_support <- function(type, ctx, m, h, tab, scores) {
 # The denominator is common to all path weights. Accumulate in integers
 # before converting each atom to double, including its logarithm.
 atom_values <- function(num, den) {
-  p <- prob_fraction(num, den)
-  den_mp <- Rmpfr::mpfr(den, 128L)
-  logp <- as.numeric(log(Rmpfr::mpfr(num, 128L) / den_mp))
-  near <- which(2L * num > den)
-  if (length(near)) {
-    logp[near] <- as.numeric(log1p(-Rmpfr::mpfr(den - num[near], 128L) / den_mp))
-    logp[num == den] <- 0
-  }
-  list(prob = p, log_prob = logp)
+  list(prob = prob_fraction(num, den), log_prob = log_probabilities(num, den))
 }
 
 exact_distribution <- function(type, n, alpha, k = NULL, first = NULL, engine = "auto",
