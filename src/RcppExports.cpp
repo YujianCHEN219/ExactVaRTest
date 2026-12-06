@@ -10,38 +10,37 @@ Rcpp::Rostream<true>&  Rcpp::Rcout = Rcpp::Rcpp_cout_get();
 Rcpp::Rostream<false>& Rcpp::Rcerr = Rcpp::Rcpp_cerr_get();
 #endif
 
-// run_tables_cpp
-Rcpp::IntegerMatrix run_tables_cpp(int n, Rcpp::IntegerVector hits, Rcpp::IntegerVector starts);
-RcppExport SEXP _ExactVaRTest_run_tables_cpp(SEXP nSEXP, SEXP hitsSEXP, SEXP startsSEXP) {
+// prefix_states_cpp
+Rcpp::List prefix_states_cpp(int n, int seed_length, int history, int seed_hits, Rcpp::IntegerVector hits, Rcpp::IntegerVector marked);
+RcppExport SEXP _ExactVaRTest_prefix_states_cpp(SEXP nSEXP, SEXP seed_lengthSEXP, SEXP historySEXP, SEXP seed_hitsSEXP, SEXP hitsSEXP, SEXP markedSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
     Rcpp::traits::input_parameter< int >::type n(nSEXP);
+    Rcpp::traits::input_parameter< int >::type seed_length(seed_lengthSEXP);
+    Rcpp::traits::input_parameter< int >::type history(historySEXP);
+    Rcpp::traits::input_parameter< int >::type seed_hits(seed_hitsSEXP);
     Rcpp::traits::input_parameter< Rcpp::IntegerVector >::type hits(hitsSEXP);
-    Rcpp::traits::input_parameter< Rcpp::IntegerVector >::type starts(startsSEXP);
-    rcpp_result_gen = Rcpp::wrap(run_tables_cpp(n, hits, starts));
+    Rcpp::traits::input_parameter< Rcpp::IntegerVector >::type marked(markedSEXP);
+    rcpp_result_gen = Rcpp::wrap(prefix_states_cpp(n, seed_length, history, seed_hits, hits, marked));
     return rcpp_result_gen;
 END_RCPP
 }
-// prefix_counts_cpp
-Rcpp::CharacterVector prefix_counts_cpp(int n, int first, Rcpp::IntegerVector k, Rcpp::IntegerVector runs, Rcpp::IntegerVector last);
-RcppExport SEXP _ExactVaRTest_prefix_counts_cpp(SEXP nSEXP, SEXP firstSEXP, SEXP kSEXP, SEXP runsSEXP, SEXP lastSEXP) {
+// prefix_marginal_cpp
+Rcpp::CharacterVector prefix_marginal_cpp(int m);
+RcppExport SEXP _ExactVaRTest_prefix_marginal_cpp(SEXP mSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
-    Rcpp::traits::input_parameter< int >::type n(nSEXP);
-    Rcpp::traits::input_parameter< int >::type first(firstSEXP);
-    Rcpp::traits::input_parameter< Rcpp::IntegerVector >::type k(kSEXP);
-    Rcpp::traits::input_parameter< Rcpp::IntegerVector >::type runs(runsSEXP);
-    Rcpp::traits::input_parameter< Rcpp::IntegerVector >::type last(lastSEXP);
-    rcpp_result_gen = Rcpp::wrap(prefix_counts_cpp(n, first, k, runs, last));
+    Rcpp::traits::input_parameter< int >::type m(mSEXP);
+    rcpp_result_gen = Rcpp::wrap(prefix_marginal_cpp(m));
     return rcpp_result_gen;
 END_RCPP
 }
 
 static const R_CallMethodDef CallEntries[] = {
-    {"_ExactVaRTest_run_tables_cpp", (DL_FUNC) &_ExactVaRTest_run_tables_cpp, 3},
-    {"_ExactVaRTest_prefix_counts_cpp", (DL_FUNC) &_ExactVaRTest_prefix_counts_cpp, 5},
+    {"_ExactVaRTest_prefix_states_cpp", (DL_FUNC) &_ExactVaRTest_prefix_states_cpp, 6},
+    {"_ExactVaRTest_prefix_marginal_cpp", (DL_FUNC) &_ExactVaRTest_prefix_marginal_cpp, 1},
     {NULL, NULL, 0}
 };
 

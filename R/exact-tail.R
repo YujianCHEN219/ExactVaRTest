@@ -17,10 +17,11 @@ tail_mass <- function(type, ctx, k, first, target, threshold, engine) {
   }
   m <- n - 1L
   if (type == "ind") {
-    tab <- run_tables(n, k, 0:1, engine)
+    state <- dp_tables(n, k, 0:1, engine)
+    tab <- state$tab
     keep <- select_tail(type, ctx, m, tab[, 2L] + tab[, 4L], tab, target, threshold)
-    count <- if (any(keep)) sum(path_counts(tab[keep, , drop = FALSE], n, engine)) else 0L
-    return(gmp::as.bigq(count, gmp::chooseZ(n, k)))
+    count <- if (any(keep)) sum(state$paths[keep]) else 0L
+    return(gmp::as.bigq(count, sum(state$paths)))
   }
   # The fitted Markov model contains the common-rate model. Therefore all
   # paths with a given suffix count enter if its UC component clears the cutoff.
@@ -30,13 +31,14 @@ tail_mass <- function(type, ctx, k, first, target, threshold, engine) {
   maximum <- -2 * (h * ctx$la + (m - h) * ctx$lb)
   unresolved <- !certain & maximum >= threshold - ctx$error
   counts <- gmp::as.bigz(integer(length(h)))
-  if (any(certain)) counts[certain] <- gmp::chooseZ(m, h[certain])
+  if (any(certain)) counts[certain] <- hit_marginal(m, engine)[h[certain]+1L]
   if (any(unresolved)) {
-    tab <- run_tables(n, h[unresolved] + first, first, engine)
-    suffix <- tab[, 5L] - first
+    state <- dp_tables(n, h[unresolved] + first, first, engine)
+    tab <- state$tab
+    suffix <- tab[, 2L] + tab[, 4L]
     keep <- select_tail(type, ctx, m, suffix, tab, target, threshold)
     if (any(keep)) {
-      paths <- path_counts(tab[keep, , drop = FALSE], n, engine)
+      paths <- state$paths[keep]
       groups <- split(seq_along(paths), suffix[keep])
       totals <- lapply(groups, function(i) sum(paths[i]))
       counts[as.integer(names(groups)) + 1L] <- do.call(c, unname(totals))

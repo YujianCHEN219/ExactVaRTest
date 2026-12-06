@@ -1,6 +1,6 @@
 # ExactVaRTest (development version)
 
-* Count ordered paths by exact dynamic programming for IND and CC. A prefix recursion handles small state grids and a factored run-length recursion handles larger grids.
+* Count ordered paths by exact dynamic programming for IND and CC. The forward recursion generates reachable terminal states for every grid size in C++ and in R.
 
 # ExactVaRTest 0.2.0
 

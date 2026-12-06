@@ -52,13 +52,9 @@ The conditional likelihood in Christoffersen (1998) gives $LR_{cc}=U(n-1,K-I_1)+
 
 ## How paths contribute to the right tail
 
-The prefix dynamic program appends one observation at a time and counts paths by their first and last observations, total hits, and number of one-runs. Larger grids use a factored recursion for the positive lengths of the zero-runs and one-runs. Both methods retain exact integer counts.
+Starting at the observed first bit for CC, or at each admissible first bit for IND, the forward dynamic program appends zero or one at each step. It merges histories with the same last bit, total hit count, and number of 0-to-1 transitions. These values and the first bit determine the four transition counts. Each terminal state carries the exact integer number of paths reaching it. IND divides its multiplicity by the total number of admissible paths. CC multiplies its multiplicity by the probability of one corresponding suffix.
 
-For given endpoints and hit count $K$, let $r$ be the number of runs of ones and $z$ the number of runs of zeros. The endpoints give $z=r+1-I_1-I_n$. Distributing $K$ hits among the $r$ positive run lengths and $n-K$ misses among the $z$ positive run lengths gives
-$$
-N= C(K,r)\, C(n-K,z),\qquad C(v,j)=\binom{v-1}{j-1}\quad(1\leq j\leq v).
-$$
-The empty composition has $C(0,0)=1$, and impossible compositions have count zero. The package uses these integer multiplicities to weight each transition table. IND weights a table by its share of the permutations. CC multiplies its multiplicity by the probability of one corresponding suffix.
+For a sample CC tail, bounds can certify an entire suffix hit-count group. A one-dimensional forward recursion supplies the full multiplicity of included groups. The other groups are resolved with the transition-state recursion. Both the C++ and the R engine propagate integer counts.
 
 The sample tests sum the mass of all outcomes with $LR\ge LR_{\rm obs}$. Comparisons too close to resolve with a numerical error bound are settled using the underlying rational likelihood ratios. The decision uses the exact mass and the strict rule $p<\mathrm{sig}$. At an attainable level equal to the exact p-value the decision is to retain the null. For example, two of the six arrangements of two hits in four positions attain the maximum IND statistic.
 
@@ -241,7 +237,7 @@ A sample backtest sums the relevant tail. A full distribution also stores the su
 | `backtest_all()` | $n=1500$, $K=750$, $I_1=0$ | 5.626 | 337 |
 | `lr_ind_dist()` | $n=1500$, $K=750$ | 3.421 | 181 |
 
-Runtime and memory depend on the requested output, sample characteristics, model rate and platform. The package enumerates transition tables in C++ or R. Both paths use the same integer and multiple-precision arithmetic.
+Runtime and memory depend on the requested output, sample characteristics, model rate and platform. The package propagates prefix counts in C++ or R. Both paths use the same integer and multiple-precision arithmetic.
 
 # References
 

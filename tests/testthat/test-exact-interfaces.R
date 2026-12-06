@@ -75,7 +75,7 @@ test_that("underflow, true zero, and a rounded decision boundary are distinguish
 })
 
 test_that("unavailable transition calibrations keep UC and give no decision", {
-  local_mocked_bindings(run_tables_cpp = function(...) matrix(integer(), 0L, 7L))
+  local_mocked_bindings(prefix_states_cpp = function(...) list(count = character()))
   x <- rep(0:1, 7L)
   expect_warning(one <- backtest_lr(x, .25, "ind"), "calibration unavailable")
   expect_identical(one$status, "unavailable")
@@ -91,8 +91,8 @@ test_that("unavailable transition calibrations keep UC and give no decision", {
 
 test_that("the length-1500 all-hit endpoint is represented by full counts", {
   for (engine in c("cpp", "R")) {
-    tab <- run_tables(1500L, 1500L, 1L, engine)
-    expect_equal(as.integer(tab), c(0L, 0L, 0L, 1499L, 1500L, 1L, 0L))
+    tab <- dp_tables(1500L, 1500L, 1L, engine)$tab
+    expect_equal(as.integer(tab), c(0L, 0L, 0L, 1499L))
   }
   x <- rep(1L, 1500L)
   expect_identical(backtest_lr(x, .99, "ind")$pval, 1)

@@ -49,8 +49,8 @@ All exact computations retain the full probability mass.}
 
 \item{k}{Observed total number of hits, required for IND.}
 
-\item{engine}{Transition-table enumerator. Choose automatic selection,
-compiled C++, or R. Both enumerators share the same exact arithmetic.}
+\item{engine}{Forward dynamic programming engine. Choose automatic selection,
+compiled C++, or R. Both engines count paths with exact integers.}
 
 \item{first}{Observed first hit, required for CC.}
 }

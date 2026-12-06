@@ -43,32 +43,3 @@ sample_counts <- function(x) {
   counts <- tabulate(1L + 2L * x[-n] + x[-1L], nbins = 4L)
   list(n = n, k = sum(x), first = as.integer(x[1L]), table = counts)
 }
-
-# Counts for ordered paths, in blocks with common endpoints and number of hits.
-# Each positive run of length v contributes a composition of v.
-run_tables_R <- function(n, hits, starts) {
-  blocks <- list()
-  for (k in hits) for (first in starts) for (last in 0:1) {
-    shift <- 1L - first - last
-    lo <- max(as.integer(k > 0), as.integer(n > k) - shift)
-    hi <- min(k, n - k - shift)
-    if (k == 0L) hi <- min(hi, 0L)
-    if (n == k) hi <- min(hi, -shift)
-    if (lo > hi) next
-    r <- seq.int(lo, hi)
-    z <- r + shift
-    blocks[[length(blocks) + 1L]] <- cbind(n - k - z, r - first, r - last,
-                                           k - r, k, r, z)
-  }
-  do.call(rbind, blocks)
-}
-
-run_tables <- function(n, hits, starts, engine) {
-  fallback <- engine == "R" || (engine == "auto" &&
-    !is.loaded("_ExactVaRTest_run_tables_cpp", PACKAGE = "ExactVaRTest"))
-  tab <- if (fallback) run_tables_R(n, hits, starts) else
-    run_tables_cpp(n, as.integer(hits), as.integer(starts))
-  if (!is.matrix(tab) || !nrow(tab) || ncol(tab) != 7L)
-    stop("No reachable transition tables were returned for a nonempty sample space.")
-  tab
-}

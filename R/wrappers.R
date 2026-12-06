@@ -13,8 +13,8 @@
 #' @param ... Unused. Supply conditioning and engine arguments by name.
 #' @param k Observed total number of hits, required for IND.
 #' @param first Observed first hit, required for CC.
-#' @param engine Transition-table enumerator. Choose automatic selection,
-#'   compiled C++, or R. Both enumerators share the same exact arithmetic.
+#' @param engine Forward dynamic programming engine. Choose automatic selection,
+#'   compiled C++, or R. Both engines count paths with exact integers.
 #' @return UC and IND return LR, prob and log_prob. CC returns these fields
 #'   suffixed with _cc and _uc. A positive mass below the double range can
 #'   be recovered on the log scale. Distinct LR values can display identically

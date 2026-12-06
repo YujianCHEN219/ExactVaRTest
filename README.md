@@ -73,7 +73,7 @@ print(bt)
 - Backtests on a single VaR exception series typically run in seconds or
   less.
 
-- Exact dynamic programming for path counts, with C++ via `Rcpp` and an R
+- Exact forward dynamic programming for path counts, with C++ via `Rcpp` and an R
   fallback.
 
 - Uses `Rcpp`, `gmp`, and `Rmpfr` and works on macOS, Linux, and

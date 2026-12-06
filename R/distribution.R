@@ -77,6 +77,10 @@ exact_distribution <- function(type, n, alpha, k = NULL, first = NULL, engine = 
                                aggregate_uc = FALSE) {
   if ((type != "uc" && n == 1L) || (type == "ind" && k %in% c(0L, n)))
     return(list(LR = 0, prob = 1, log_prob = 0))
+  # A full fixed-first grid has 1 + n*(n-1)/2 terminal rows before LR
+  # aggregation. Check R's matrix-row limit before allocating the frontier.
+  if (type == "cc" && 1 + as.double(n)*(n-1L)/2 > .Machine$integer.max)
+    stop("Too many terminal states for an R matrix.")
   ctx <- score_context(n, if (type == "ind") 0.5 else alpha)
   if (type == "uc") {
     h <- 0:n
@@ -85,14 +89,15 @@ exact_distribution <- function(type, n, alpha, k = NULL, first = NULL, engine = 
     paths <- gmp::chooseZ(n, h)
   } else {
     m <- n - 1L
-    tab <- if (type == "ind") run_tables(n, k, 0:1, engine) else
-      run_tables(n, first + 0:m, first, engine)
+    state <- if (type == "ind") dp_tables(n, k, 0:1, engine) else
+      dp_tables(n, first + 0:m, first, engine)
+    tab <- state$tab
     h <- tab[, 2L] + tab[, 4L]
-    paths <- path_counts(tab, n, engine)
+    paths <- state$paths
   }
   scores <- support_scores(type, ctx, m, h, tab)
   if (type == "ind") {
-    den <- gmp::chooseZ(n, k)
+    den <- sum(paths)
     num <- paths
   } else {
     d <- gmp::denominator(ctx$a)
