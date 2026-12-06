@@ -1,0 +1,142 @@
+name: Release preflight
+
+on:
+  push:
+    branches: [checks/0.3.0-preflight]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  check:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-latest, r: release}
+          - {os: ubuntu-latest, r: devel}
+          - {os: windows-latest, r: release}
+          - {os: windows-latest, r: devel}
+          - {os: macos-latest, r: release}
+          - {os: macos-latest, r: oldrel-1}
+          - {os: macos-latest, r: devel}
+    name: ${{ matrix.os }} / R-${{ matrix.r }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: ${{ matrix.r }}
+          use-public-rspm: true
+      - uses: r-lib/actions/setup-pandoc@v2
+      - uses: r-lib/actions/setup-tinytex@v2
+      - name: Install system headers for macOS R-devel source packages
+        if: runner.os == 'macOS' && matrix.r == 'devel'
+        shell: bash
+        run: |
+          brew install gmp mpfr gettext
+          gmp_dir="$(brew --prefix gmp)"
+          mpfr_dir="$(brew --prefix mpfr)"
+          gettext_dir="$(brew --prefix gettext)"
+          test -f "$gmp_dir/include/gmp.h"
+          test -f "$mpfr_dir/include/mpfr.h"
+          test -f "$gettext_dir/include/libintl.h"
+          mkdir -p "$HOME/.R"
+          echo "CPPFLAGS += -I$gmp_dir/include -I$mpfr_dir/include -I$gettext_dir/include" >> "$HOME/.R/Makevars"
+          echo "LDFLAGS += -L$gmp_dir/lib -L$mpfr_dir/lib -L$gettext_dir/lib" >> "$HOME/.R/Makevars"
+          {
+            echo "gmp_INCLUDE=$gmp_dir/include"
+            echo "gmp_LDFLAGS=$gmp_dir/lib"
+            echo "mpfr_INCLUDE=$mpfr_dir/include"
+            echo "mpfr_LDFLAGS=$mpfr_dir/lib"
+            echo "PKG_CONFIG_PATH=$gmp_dir/lib/pkgconfig:$mpfr_dir/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
+          } >> "$GITHUB_ENV"
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          extra-packages: |
+            any::xts
+            any::knitr
+            any::rmarkdown
+            any::testthat
+            any::V8
+      - name: Install HTML Tidy on Linux
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y tidy
+          tidy -version
+      - name: Install HTML Tidy on macOS
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          brew install tidy-html5
+          echo "$(brew --prefix tidy-html5)/bin" >> "$GITHUB_PATH"
+          "$(brew --prefix tidy-html5)/bin/tidy" -version
+      - name: Prepare PDF tools on Unix
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          tlmgr install collection-fontsrecommended inconsolata makeindex fancyvrb upquote
+          pdflatex --version
+          command -v makeindex
+      - name: Prepare Windows fonts and the indexer
+        if: runner.os == 'Windows'
+        shell: pwsh
+        timeout-minutes: 5
+        run: ./.github/workflows/preflight-tex.ps1
+      - name: Run CRAN checks on the shared archive
+        shell: Rscript {0}
+        run: |
+          setwd("preflight-input")
+          archive <- "ExactVaRTest_0.3.0.tar.gz"
+          sha <- digest::digest(file = archive, algo = "sha256")
+          stopifnot(identical(sha, substr(readLines("SHA256SUMS"), 1, 64)),
+                    identical(sha, "f32c0c4b808b90e4538135a808962ea753741224e40453e5656df905c629a8d2"))
+          cat(sha, "\n")
+          print(Sys.which(c("pdflatex", "makeindex", "texi2dvi", "texify")))
+          print(getOption("texi2dvi"))
+          Sys.unsetenv(c("NOT_CRAN", "_R_CHECK_SYSTEM_CLOCK_"))
+          win <- .Platform$OS.type == "windows"
+          cmd <- file.path(R.home("bin"), if (win) "Rcmd.exe" else "R")
+          status <- system2(cmd, c(if (!win) "CMD", "check", "--as-cran", archive))
+          if (status != 0L) {
+            logs <- list.files("ExactVaRTest.Rcheck", "Rdlatex[.]log|manual.*[.]log", full.names = TRUE)
+            for (file in logs) cat(file, tail(readLines(file, warn = FALSE), 80L), sep = "\n")
+            quit(status = status)
+          }
+      - name: Run every package assertion on the installed archive
+        shell: Rscript {0}
+        run: |
+          archive <- "preflight-input/ExactVaRTest_0.3.0.tar.gz"
+          lib <- normalizePath(tempdir(), winslash = "/")
+          install.packages(archive, lib = lib, repos = NULL, type = "source",
+                           INSTALL_opts = "--install-tests")
+          .libPaths(c(lib, .libPaths()))
+          stopifnot(identical(as.character(packageVersion("ExactVaRTest", lib.loc = lib)), "0.3.0"))
+          Sys.setenv(NOT_CRAN = "true")
+          results <- as.data.frame(testthat::test_package("ExactVaRTest", reporter = "silent", stop_on_failure = TRUE))
+          counts <- colSums(results[c("passed", "failed", "error", "warning", "skipped")])
+          writeLines(paste(names(counts), counts), "preflight-input/assertions.txt")
+          print(counts)
+          stopifnot(counts[["passed"]] == 502L, all(counts[-1L] == 0L))
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: results-${{ matrix.os }}-${{ matrix.r }}
+          path: |
+            preflight-input/ExactVaRTest.Rcheck/00check.log
+            preflight-input/ExactVaRTest.Rcheck/00install.out
+            preflight-input/ExactVaRTest.Rcheck/Rdlatex.log
+            preflight-input/ExactVaRTest.Rcheck/*manual*.log
+            preflight-input/ExactVaRTest.Rcheck/tests/*.Rout*
+            preflight-input/assertions.txt
+          if-no-files-found: warn
+      - name: Check final status for errors and warnings
+        shell: Rscript {0}
+        run: |
+          log <- readLines("preflight-input/ExactVaRTest.Rcheck/00check.log")
+          status <- grep("^Status:", log, value = TRUE)
+          print(status)
+          stopifnot(identical(status, "Status: OK"))
