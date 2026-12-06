@@ -133,10 +133,8 @@ jobs:
             preflight-input/ExactVaRTest.Rcheck/tests/*.Rout*
             preflight-input/assertions.txt
           if-no-files-found: warn
-      - name: Check final status for errors and warnings
+      - name: Check status and identify any last-update timing note
         shell: Rscript {0}
         run: |
-          log <- readLines("preflight-input/ExactVaRTest.Rcheck/00check.log")
-          status <- grep("^Status:", log, value = TRUE)
-          print(status)
-          stopifnot(identical(status, "Status: OK"))
+          source(".github/workflows/check-preflight-status.R")
+          check_preflight_status(readLines("preflight-input/ExactVaRTest.Rcheck/00check.log"))
