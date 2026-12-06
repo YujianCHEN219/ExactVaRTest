@@ -71,6 +71,8 @@ lr_cc_dist <- function(n, alpha = 0.05, prune_threshold = 0, ..., first = NULL,
 observed_stat <- function(x, alpha, type) {
   s <- sample_counts(x)
   check_alpha(alpha)
+  lp <- sample_endpoint(s, alpha, type)
+  if (!is.null(lp)) return(-2 * lp)
   as.numeric(wide_lr(observed_ratio(s, alpha, type)))
 }
 
@@ -105,6 +107,10 @@ literal_tail <- function(type, lr_obs, n, alpha, k, first, log.p, engine) {
   if (lr_obs <= 0) return(if (log.p) 0 else 1)
   if (lr_obs == Inf || (type != "uc" && n == 1L) ||
       (type == "ind" && k %in% c(0L, n))) return(if (log.p) -Inf else 0)
+  if (type != "ind") {
+    lp <- endpoint_log_mass(n - as.integer(type == "cc"), alpha, cutoff = lr_obs)
+    if (!is.null(lp)) return(if (log.p) lp else 0)
+  }
   ctx <- score_context(n, if (type == "ind") 0.5 else alpha)
   q <- tail_mass(type, ctx, k, first, NULL, lr_obs, engine)
   if (log.p) log_mass(q) else prob_double(q)

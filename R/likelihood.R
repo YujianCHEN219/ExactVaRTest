@@ -57,29 +57,49 @@ observed_ratio <- function(s, alpha, type) {
               matrix(s$table, nrow = 1L))
 }
 
-# Take log(num/den), or log1p(sign * num/den) for an exact excess or
-# deficit from one. The usual conversion is safe if both integers and
-# their quotient fit inside MPFR's exponent range.
+# Extract the leading bits without passing the width of an unbounded
+# integer to an R integer API. Each exact block division discards only
+# digits below the requested prefix. The offset is exact in binary64:
+# for the supported n, even 1074*n plus the fitted-count powers is < 2^53.
+integer_mantissa <- function(x, bits, block_bits = 2^28) {
+  two <- gmp::as.bigz(2L)
+  keep <- as.double(bits) + 4
+  offset <- numeric(length(x))
+  if (any(x >= two^min(block_bits, 2^20))) {
+    block <- two^block_bits
+    threshold <- block * two^keep
+    repeat {
+      trim <- x >= threshold
+      if (!any(trim)) break
+      if (all(trim)) x <- x %/% block else x[trim] <- x[trim] %/% block
+      offset[trim] <- offset[trim] + block_bits
+    }
+  }
+  # The remaining width is at most block_bits + keep.
+  width <- as.double(gmp::sizeinbase(x, 2L))
+  drop <- pmax(width - keep, 0)
+  top <- x %/% (two^drop)
+  # Parsing the binary fraction also works when bits exceeds MPFR's
+  # active exponent ceiling. No large exponent is converted to int.
+  value <- Rmpfr::mpfr(paste0("0.", as.character(top, b = 2L)), bits, base = 2L)
+  list(value = value, exponent = offset + width)
+}
+
+# log(num/den), or log1p(sign * num/den) for a difference from one.
 fraction_log <- function(num, den, bits, sign = 0L) {
-  sizes_num <- as.double(gmp::sizeinbase(num, 2L))
-  sizes_den <- as.double(gmp::sizeinbase(den, 2L))
   range <- Rmpfr::.mpfr_erange()
-  limit <- min(-as.double(range[1L]), as.double(range[2L])) - 2
-  if (max(sizes_num, sizes_den) <= limit) {
+  limit <- min(16384, -as.double(range[1L]) - 2, as.double(range[2L]) - 2)
+  bound <- gmp::as.bigz(2L)^max(limit, 0)
+  if (all(num < bound) && all(den < bound)) {
     value <- Rmpfr::mpfr(num, bits) / Rmpfr::mpfr(den, bits)
   } else {
-    # Truncate only below four guard bits; each nonzero mantissa is in
-    # [1/2, 1] after rounding. Keep the binary exponents outside MPFR.
-    mantissa <- function(x, widths) {
-      drop <- pmax(widths - bits - 4, 0)
-      top <- x %/% (gmp::as.bigz(2L)^drop)
-      Rmpfr::ldexpMpfr(Rmpfr::mpfr(top, bits), drop - widths)
-    }
-    value <- mantissa(num, sizes_num) / mantissa(den, sizes_den)
-    exponent <- sizes_num - sizes_den
-    if (sign == 0L)
-      return(log(value) + exponent * log(Rmpfr::mpfr(2L, bits)))
-    value <- Rmpfr::ldexpMpfr(value, exponent)
+    a <- integer_mantissa(num, bits)
+    b <- integer_mantissa(den, bits)
+    value <- a$value / b$value
+    exponent <- a$exponent - b$exponent
+    two <- Rmpfr::mpfr(2L, bits)
+    if (sign == 0L) return(log(value) + exponent * log(two))
+    value <- value * two^Rmpfr::mpfr(exponent, bits)
   }
   if (sign == 0L) log(value) else log1p(sign * value)
 }
@@ -110,6 +130,8 @@ at_literal <- function(ratio, cutoff) {
     delta <- score - cutoff
     bound <- abs(score) * Rmpfr::mpfr(2L, bits)^(4L - bits)
     if (all(abs(delta) > bound)) return(as.logical(delta > 0))
+    if (bits > .Machine$integer.max %/% 2L)
+      stop("Required comparison precision exceeds the MPFR interface.")
     bits <- 2L * bits
   }
 }
@@ -132,17 +154,18 @@ prob_double <- function(q) {
 }
 
 prob_fraction <- function(num, den) {
-  e <- gmp::sizeinbase(num, 2L) - gmp::sizeinbase(den, 2L)
-  # Even the upper bound 2^(e+1) is below the halfway point to the
-  # smallest subnormal. This also avoids a giant power for tiny masses.
-  if (all(e < -1075)) return(numeric(length(e)))
+  # First locate the binary64 binade in units of its smallest subnormal.
+  # Since 0 <= num/den <= 1, units has at most 1075 bits, independently
+  # of the representation of the original numerator and denominator.
   two <- gmp::as.bigz(2L)
-  below <- num * two^pmax(-e, 0L) < den * two^pmax(e, 0L)
-  shift <- pmin(1074L, 52L - e + as.integer(below))
-  scaled <- num * two^shift
-  whole <- scaled %/% den
-  twice_rem <- 2L * (scaled %% den)
-  up <- twice_rem > den | (twice_rem == den & whole %% 2L == 1L)
+  units <- (num * two^1074L) %/% den
+  drop <- pmax(gmp::sizeinbase(units, 2L) - 53L, 0L)
+  whole <- units %/% (two^drop)
+  shift <- 1074L - drop
+  # Compare the exact rational to the midpoint, including halfway to zero.
+  scaled <- num * two^(shift + 1L)
+  midpoint <- (2L * whole + 1L) * den
+  up <- scaled > midpoint | (scaled == midpoint & whole %% 2L == 1L)
   as.numeric(whole + as.integer(up)) * 2^(-shift)
 }
 

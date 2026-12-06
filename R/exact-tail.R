@@ -1,9 +1,69 @@
+# For m >= 1075 and r < 1/2, the unique all-rare path has positive mass
+# r^m strictly below half the smallest binary64 subnormal. Its fitted UC
+# or Markov likelihood is one, even when the fixed first observation is
+# the opposite bit. Every other path has null mass >= r^(m-1)*(1-r)
+# and fitted likelihood <= 1. Use that upper LR bound for numeric cutoffs.
+endpoint_log_mass <- function(m, alpha, hits = NULL, cutoff = NULL) {
+  if (m < 1075L || alpha == 0.5) return(NULL)
+  r <- min(alpha, 1 - alpha)
+  if (!is.null(hits) && hits != if (alpha < 0.5) m else 0L) return(NULL)
+  # This cheap screen only chooses whether to try the certified bound.
+  if (!is.null(cutoff) && cutoff < -m * log(r)) return(NULL)
+  bits <- 128L
+  repeat {
+    rare <- Rmpfr::mpfr(r, bits)
+    lr <- log(rare)
+    lp <- m * lr
+    # MPFR rounds each elementary operation to nearest. The log terms
+    # have the same sign, so 16 unit roundoffs cover both expressions.
+    tol <- Rmpfr::mpfr(2L, bits)^(4L - bits)
+    if (!is.null(cutoff)) {
+      upper <- -2L * ((m - 1L) * lr + log1p(-rare))
+      if (cutoff <= upper + abs(upper) * tol) return(NULL)
+      maximum <- -2L * lp
+      radius <- maximum * tol
+      if (cutoff > maximum + radius) return(-Inf)
+      included <- cutoff < maximum - radius
+    } else included <- TRUE
+    radius <- abs(lp) * tol
+    lower <- as.numeric(lp - radius)
+    if (included && identical(lower, as.numeric(lp + radius))) return(lower)
+    if (bits > .Machine$integer.max %/% 2L)
+      stop("Required endpoint precision exceeds the MPFR interface.")
+    bits <- 2L * bits
+  }
+}
+
+sample_endpoint <- function(s, alpha, type) {
+  if (type == "ind") return(NULL)
+  if (type == "uc") return(endpoint_log_mass(s$n, alpha, hits = s$k))
+  endpoint_log_mass(s$n - 1L, alpha, hits = s$k - s$first)
+}
+
+# Every R model rate is dyadic. Its exact denominator after m trials
+# has m*log2(d)+1 bits. Each weight, partial sum and atom fits that width.
+# gmp stores the total byte length of a bigz vector in a signed R integer.
+# Allow space for limb rounding, headers and the binary64 midpoint test.
+mass_chunk_size <- function(d, m) {
+  width <- as.double(m) * (gmp::sizeinbase(d, 2L) - 1L) + 1
+  bytes <- 8 + 4 * ceiling((width + 1076) / 32)
+  if (bytes + 4 > .Machine$integer.max)
+    stop("One exact probability exceeds the gmp byte-vector interface.")
+  max(1, floor((64 * 1024^2 - 4) / bytes))
+}
+
 bernoulli_mass <- function(a, m, h, multiplicity) {
   if (!length(h)) return(gmp::as.bigq(0L))
   den <- gmp::denominator(a)
   num <- gmp::numerator(a)
-  weights <- num^h * (den - num)^(m - h)
-  gmp::as.bigq(sum(multiplicity * weights), den^m)
+  size <- mass_chunk_size(den, m)
+  total <- gmp::as.bigz(0L)
+  for (start in seq(1, length(h), by = size)) {
+    i <- seq(start, min(start + size - 1, length(h)))
+    weight <- num^h[i] * (den - num)^(m - h[i])
+    total <- total + sum(multiplicity[i] * weight)
+  }
+  gmp::as.bigq(total, den^m)
 }
 
 tail_mass <- function(type, ctx, k, first, target, threshold, engine) {
@@ -54,6 +114,9 @@ small_cache <- new.env(parent = emptyenv())
 small_cache$entries <- 0L
 
 sample_result <- function(s, alpha, type, sig, engine = "auto") {
+  lp <- sample_endpoint(s, alpha, type)
+  if (!is.null(lp))
+    return(list(stat = -2 * lp, pval = 0, reject = sig > 0, log_pval = lp, status = "ok"))
   cached <- s$n <= 12L && engine == "auto"
   if (cached) {
     key <- paste(c(type, s$n, if (type != "ind") sprintf("%a", alpha),

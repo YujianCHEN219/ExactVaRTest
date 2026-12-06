@@ -48,13 +48,15 @@ group_support <- function(type, ctx, m, h, tab, scores) {
     pos <- seq.int(starts[block], ends[block])
     i <- ord[pos]
     q <- exact_ratio(type, ctx, m, h[i], tab[i, , drop = FALSE])
-    keys <- as.character(q)
-    first <- which(!duplicated(keys))
-    rank <- rational_order(q[first])
-    members <- match(keys, keys[first[rank]])
-    permutation <- order(members)
-    ord[pos] <- i[permutation]
-    grp[pos] <- pos[members[permutation]]
+    if (all(q == q[1L])) {
+      grp[pos] <- pos[1L]
+    } else {
+      permutation <- rational_order(q)
+      ordered_q <- q[permutation]
+      ord[pos] <- i[permutation]
+      distinct <- c(TRUE, ordered_q[-1L] != ordered_q[-length(ordered_q)])
+      grp[pos] <- pos[cumsum(distinct)]
+    }
   }
   list(order = ord, end = which(!duplicated(grp, fromLast = TRUE)))
 }
@@ -88,23 +90,48 @@ exact_distribution <- function(type, n, alpha, k = NULL, first = NULL, engine = 
     paths <- state$paths
   }
   scores <- support_scores(type, ctx, m, h, tab)
+  aggregate <- type != "uc" || aggregate_uc
+  group <- if (aggregate) group_support(type, ctx, m, h, tab, scores) else
+    list(order = seq_along(h), end = seq_along(h))
   if (type == "ind") {
     den <- sum(paths)
-    num <- paths
+    running <- cumsum(paths[group$order])[group$end]
+    mass <- atom_values(diff(c(gmp::as.bigz(0L), running)), den)
   } else {
-    d <- gmp::denominator(ctx$a)
-    a <- gmp::numerator(ctx$a)
-    den <- d^m
-    j <- 0:m
-    weights <- a^j * (d - a)^(m - j)
-    num <- paths * weights[h + 1L]
+    mass <- bernoulli_atoms(ctx$a, m, h, paths, group)
   }
-  if (type != "uc" || aggregate_uc) {
-    group <- group_support(type, ctx, m, h, tab, scores)
-    running <- cumsum(num[group$order])[group$end]
-    num <- diff(c(gmp::as.bigz(0L), running))
-    scores <- scores[group$order[group$end]]
+  c(list(LR = scores[group$order[group$end]]), mass)
+}
+
+# Order before weighting so that a large common denominator never has
+# to be repeated for the whole grid. A group can span any number of chunks.
+bernoulli_atoms <- function(a, m, h, paths, group,
+                            size = mass_chunk_size(gmp::denominator(a), m)) {
+  d <- gmp::denominator(a)
+  u <- gmp::numerator(a)
+  force(size)
+  den <- d^m
+  prob <- log_prob <- numeric(length(group$end))
+  total <- previous <- gmp::as.bigz(0L)
+  for (start in seq(1, length(h), by = size)) {
+    last <- min(start + size - 1, length(h))
+    i <- group$order[seq(start, last)]
+    j <- unique(h[i])
+    weights <- u^j * (d - u)^(m - j)
+    running <- total + cumsum(paths[i] * weights[match(h[i], j)])
+    total <- running[length(running)]
+    low <- findInterval(start - 1, group$end) + 1L
+    high <- findInterval(last, group$end)
+    if (low <= high) {
+      at <- seq.int(low, high)
+      ends <- running[group$end[at] - start + 1]
+      nums <- diff(c(previous, ends))
+      mass <- atom_values(nums, den)
+      prob[at] <- mass$prob
+      log_prob[at] <- mass$log_prob
+      previous <- ends[length(ends)]
+    }
   }
-  if (sum(num) != den) stop("Internal error: exact path weights do not sum to one.")
-  c(list(LR = scores), atom_values(num, den))
+  if (total != den) stop("Internal error: exact path weights do not sum to one.")
+  list(prob = prob, log_prob = log_prob)
 }
