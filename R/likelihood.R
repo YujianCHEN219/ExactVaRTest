@@ -57,22 +57,50 @@ observed_ratio <- function(s, alpha, type) {
               matrix(s$table, nrow = 1L))
 }
 
-# Taking log1p of the exact rational excess avoids cancellation even if
-# the MLE and the target differ by less than a double's relative precision.
+# Take log(num/den), or log1p(sign * num/den) for an exact excess or
+# deficit from one. The usual conversion is safe if both integers and
+# their quotient fit inside MPFR's exponent range.
+fraction_log <- function(num, den, bits, sign = 0L) {
+  sizes_num <- as.double(gmp::sizeinbase(num, 2L))
+  sizes_den <- as.double(gmp::sizeinbase(den, 2L))
+  range <- Rmpfr::.mpfr_erange()
+  limit <- min(-as.double(range[1L]), as.double(range[2L])) - 2
+  if (max(sizes_num, sizes_den) <= limit) {
+    value <- Rmpfr::mpfr(num, bits) / Rmpfr::mpfr(den, bits)
+  } else {
+    # Truncate only below four guard bits; each nonzero mantissa is in
+    # [1/2, 1] after rounding. Keep the binary exponents outside MPFR.
+    mantissa <- function(x, widths) {
+      drop <- pmax(widths - bits - 4, 0)
+      top <- x %/% (gmp::as.bigz(2L)^drop)
+      Rmpfr::ldexpMpfr(Rmpfr::mpfr(top, bits), drop - widths)
+    }
+    value <- mantissa(num, sizes_num) / mantissa(den, sizes_den)
+    exponent <- sizes_num - sizes_den
+    if (sign == 0L)
+      return(log(value) + exponent * log(Rmpfr::mpfr(2L, bits)))
+    value <- Rmpfr::ldexpMpfr(value, exponent)
+  }
+  if (sign == 0L) log(value) else log1p(sign * value)
+}
+
 wide_lr <- function(ratio, bits = 128L) {
+  num <- gmp::numerator(ratio)
+  den <- gmp::denominator(ratio)
   near <- ratio <= 2L
-  arg <- ratio
-  arg[near] <- ratio[near] - 1L
-  v <- Rmpfr::mpfr(arg, bits)
-  out <- log1p(v)
-  if (any(!near)) out[!near] <- log(v[!near])
+  out <- Rmpfr::mpfr(rep(0, length(ratio)), bits)
+  if (any(near))
+    out[near] <- fraction_log(num[near] - den[near], den[near], bits, 1L)
+  if (any(!near))
+    out[!near] <- fraction_log(num[!near], den[!near], bits)
   2L * out
 }
 
 # A positive logarithm of a rational cannot equal a positive binary
 # rational. Increase precision until the rounded interval excludes cutoff.
-# MPFR integer conversions, division, and log/log1p each round once.
-# With the rational excess near 1, 16 unit roundoffs bound relative error.
+# Mantissa truncation, conversion and division each cost at most one unit
+# roundoff. Away from one the two normalized log terms may have opposite
+# signs, but |log(ratio)| >= log(2). The bound includes their addition.
 at_literal <- function(ratio, cutoff) {
   if (cutoff <= 0) return(rep(TRUE, length(ratio)))
   if (cutoff == Inf) return(rep(FALSE, length(ratio)))
@@ -105,6 +133,9 @@ prob_double <- function(q) {
 
 prob_fraction <- function(num, den) {
   e <- gmp::sizeinbase(num, 2L) - gmp::sizeinbase(den, 2L)
+  # Even the upper bound 2^(e+1) is below the halfway point to the
+  # smallest subnormal. This also avoids a giant power for tiny masses.
+  if (all(e < -1075)) return(numeric(length(e)))
   two <- gmp::as.bigz(2L)
   below <- num * two^pmax(-e, 0L) < den * two^pmax(e, 0L)
   shift <- pmin(1074L, 52L - e + as.integer(below))
@@ -115,10 +146,17 @@ prob_fraction <- function(num, den) {
   as.numeric(whole + as.integer(up)) * 2^(-shift)
 }
 
+# A distribution shares one denominator across all atoms.
+log_probabilities <- function(num, den) {
+  out <- as.numeric(fraction_log(num, den, 128L))
+  near <- which(2L * num > den)
+  if (length(near)) {
+    out[near] <- as.numeric(fraction_log(den - num[near], den, 128L, -1L))
+    out[num == den] <- 0
+  }
+  out
+}
+
 log_mass <- function(q) {
-  if (q == 0L) return(-Inf)
-  if (q == 1L) return(0)
-  if (q > gmp::as.bigq(1, 2))
-    return(as.numeric(log1p(-Rmpfr::mpfr(1L - q, 128L))))
-  as.numeric(log(Rmpfr::mpfr(q, 128L)))
+  log_probabilities(gmp::numerator(q), gmp::denominator(q))
 }
