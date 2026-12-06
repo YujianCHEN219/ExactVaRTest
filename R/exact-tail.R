@@ -28,9 +28,7 @@ endpoint_log_mass <- function(m, alpha, hits = NULL, cutoff = NULL) {
     radius <- abs(lp) * tol
     lower <- as.numeric(lp - radius)
     if (included && identical(lower, as.numeric(lp + radius))) return(lower)
-    if (bits > .Machine$integer.max %/% 2L)
-      stop("Required endpoint precision exceeds the MPFR interface.")
-    bits <- 2L * bits
+    bits <- more_precision(bits)
   }
 }
 
@@ -126,7 +124,7 @@ sample_result <- function(s, alpha, type, sig, engine = "auto") {
   } else value <- NULL
   if (is.null(value)) {
     ratio <- observed_ratio(s, alpha, type)
-    stat <- as.numeric(wide_lr(ratio))
+    stat <- rounded_lr(ratio)
     mass <- tryCatch({
       q <- if (ratio == 1L) gmp::as.bigq(1L) else {
         ctx <- score_context(s$n, if (type == "ind") 0.5 else alpha)
