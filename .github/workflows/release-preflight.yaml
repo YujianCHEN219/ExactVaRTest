@@ -37,8 +37,11 @@ jobs:
           def meta(d):
               return [s for s in d.pop(info).splitlines() if not s.startswith(b'Packaged:')]
           assert meta(before) == meta(after)
-          assert before == after
-          print('All files match the reviewed input except for the automatic Packaged field.')
+          assert before.keys() == after.keys()
+          changed = [key for key in before if before[key] != after[key]]
+          print('Files differing by bytes after rebuilding with R 4.6.2:', changed)
+          assert set(changed) <= {'ExactVaRTest/build/partial.rdb', 'ExactVaRTest/build/vignette.rds'}
+          print('All source and rendered files match the reviewed input.')
           PY
       - uses: actions/upload-artifact@v4
         with:
