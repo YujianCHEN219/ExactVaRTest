@@ -18,6 +18,23 @@ test_that("conditional low-level calls require named calibration information", {
   expect_error(backtest_all(1, prune_threshold = -1), "prune_threshold")
 })
 
+test_that("IND and CC validate the engine even when the tail is known", {
+  for (cut in c(-1, 0, Inf)) {
+    expect_error(pval_lr_ind(cut, 12, k = 3, engine = "invalid"), "cpp")
+    expect_error(pval_lr_cc(cut, 12, first = 0, engine = "invalid"), "cpp")
+  }
+  for (k in c(0, 12)) {
+    expect_error(pval_lr_ind(1, 12, k = k, log.p = TRUE, engine = "invalid"), "cpp")
+  }
+  expect_error(pval_lr_cc(1, 1, first = 1, log.p = TRUE, engine = "invalid"), "cpp")
+  expect_error(pval_lr_cc(1e4, 12, first = 0, engine = "invalid"), "cpp")
+
+  for (engine in c("auto", "cpp", "R")) {
+    expect_identical(pval_lr_ind(0, 12, k = 3, engine = engine), 1)
+    expect_identical(pval_lr_cc(Inf, 12, first = 0, log.p = TRUE, engine = engine), -Inf)
+  }
+})
+
 test_that("pruning is retired without silently changing old positional arguments", {
   expected <- backtest_all(c(0, 1, 0), .5)
   expect_warning(old <- backtest_all(c(0, 1, 0), .5, .05, .3), "ignored")
