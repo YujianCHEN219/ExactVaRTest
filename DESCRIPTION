@@ -12,8 +12,9 @@ Description: Computes exact finite-sample distributions and p-values for
     (1998) <doi:10.2307/2527341> using forward dynamic programming.
     Independence conditions on the observed number of exceptions and
     conditional coverage conditions on the first observation. The
-    unconditional coverage test of Kupiec (1995)
-    <doi:10.3905/jod.1995.407942> uses the full-sample binomial law.
+    package also provides the unconditional coverage test of Kupiec (1995)
+    <doi:10.3905/jod.1995.407942> using the binomial distribution for
+    the full sample.
 License: GPL (>= 3)
 Depends: 
     R (>= 3.6.0)
