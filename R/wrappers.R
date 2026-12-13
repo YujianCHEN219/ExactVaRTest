@@ -147,7 +147,8 @@ pval_lr_ind <- function(lr_obs, n, alpha = 0.05, prune_threshold = 0, ..., k = N
                         log.p = FALSE, engine = c("auto", "cpp", "R")) {
   if (...length()) stop("Supply k, log.p and engine by name.")
   check_prune(prune_threshold)
-  literal_tail("ind", lr_obs, n, alpha, k, NULL, log.p, match.arg(engine))
+  engine <- match.arg(engine)
+  literal_tail("ind", lr_obs, n, alpha, k, NULL, log.p, engine)
 }
 
 #' @rdname pval_lr_uc
@@ -156,7 +157,8 @@ pval_lr_cc <- function(lr_obs, n, alpha = 0.05, prune_threshold = 0, ..., first 
                        log.p = FALSE, engine = c("auto", "cpp", "R")) {
   if (...length()) stop("Supply first, log.p and engine by name.")
   check_prune(prune_threshold)
-  literal_tail("cc", lr_obs, n, alpha, NULL, first, log.p, match.arg(engine))
+  engine <- match.arg(engine)
+  literal_tail("cc", lr_obs, n, alpha, NULL, first, log.p, engine)
 }
 
 #' Exact finite-sample VaR backtests
