@@ -93,7 +93,7 @@ jobs:
           archive <- "ExactVaRTest_0.3.0.tar.gz"
           sha <- digest::digest(file = archive, algo = "sha256")
           stopifnot(identical(sha, substr(readLines("SHA256SUMS"), 1, 64)),
-                    identical(sha, "5aa63cd158c9eac21631287f5c464f0c4925bb890fd3af1c60a4c6fa5135fe8d"))
+                    identical(sha, "0619a9ecc79834fad32618111b1922c0eb3306eb82751055ba5bb2e10ed8a20a"))
           cat(sha, "\n")
           print(Sys.which(c("pdflatex", "makeindex", "texi2dvi", "texify")))
           print(getOption("texi2dvi"))
